@@ -84,12 +84,25 @@ public partial class GoalsViewModel : ObservableObject
         _fxRateService = fxRateService;
 
         CurrencySymbol = _settingsService.Settings.CurrencySymbol;
-        _settingsService.CurrencyChanged += _ =>
-        {
-            CurrencySymbol = _settingsService.Settings.CurrencySymbol;
-            ApplyCachedData();
-        };
+    }
+
+    public void Attach()
+    {
+        _settingsService.CurrencyChanged += OnCurrencyChanged;
         _dataCacheService.DataUpdated += OnDataUpdated;
+        OnCurrencyChanged(_settingsService.Settings.PreferredCurrency);
+    }
+
+    public void Detach()
+    {
+        _settingsService.CurrencyChanged -= OnCurrencyChanged;
+        _dataCacheService.DataUpdated -= OnDataUpdated;
+    }
+
+    private void OnCurrencyChanged(string _)
+    {
+        CurrencySymbol = _settingsService.Settings.CurrencySymbol;
+        ApplyCachedData();
     }
 
     private void OnDataUpdated(DataCacheType types)
@@ -110,8 +123,17 @@ public partial class GoalsViewModel : ObservableObject
         SelectedStatusFilter = "All Goals";
     }
 
-    private void ApplyCachedData()
+    private (List<Goal>? Goals, string? Currency) _applied;
+
+    private void ApplyCachedData(bool ratesUpdated = false)
     {
+        // The cache replaces each list on refresh. Attach, Loaded and DataUpdated
+        // can all observe the same snapshot during a single navigation.
+        var snapshot = (_dataCacheService.CachedGoals,
+            _settingsService.Settings.PreferredCurrency);
+        if (!ratesUpdated && _applied == snapshot) return;
+        _applied = snapshot;
+
         var cached = _dataCacheService.CachedGoals;
         if (cached != null)
         {
@@ -149,7 +171,8 @@ public partial class GoalsViewModel : ObservableObject
 
             ApplyFilters();
 
-            // Asynchronously preload live rates if foreign currencies are present
+            // A rate completion must never schedule another preload.
+            if (ratesUpdated) return;
             var foreignCurrencies = _rawGoals
                 .Select(g => g.Currency)
                 .Where(c => !string.IsNullOrWhiteSpace(c) && !string.Equals(c, baseCurrency, StringComparison.OrdinalIgnoreCase))
@@ -159,14 +182,14 @@ public partial class GoalsViewModel : ObservableObject
 
             if (foreignCurrencies.Count > 0)
             {
-                _ = Task.Run(async () =>
+                _ = RefreshRatesAsync();
+
+                async Task RefreshRatesAsync()
                 {
-                    await _fxRateService.PreloadRatesAsync(foreignCurrencies, baseCurrency);
-                    App.MainWindowInstance?.DispatcherQueue?.TryEnqueue(() =>
-                    {
-                        ApplyCachedData();
-                    });
-                });
+                    if (await _fxRateService.PreloadRatesAsync(foreignCurrencies, baseCurrency)
+                        && _applied == snapshot && ReferenceEquals(_dataCacheService.CachedGoals, snapshot.CachedGoals))
+                        ApplyCachedData(ratesUpdated: true);
+                }
             }
         }
     }

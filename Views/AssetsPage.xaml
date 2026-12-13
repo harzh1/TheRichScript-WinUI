@@ -19,7 +19,12 @@
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
 
-                <TextBlock Text="Accounts &amp; Portfolio" Style="{StaticResource PageHeaderTextStyle}" FontSize="22" VerticalAlignment="Center" />
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Spacing="9">
+                    <TextBlock Text="Accounts" Style="{StaticResource PageHeaderTextStyle}" FontSize="22"/>
+                    <Border VerticalAlignment="Center" Background="{ThemeResource SubtleFillColorSecondaryBrush}" Padding="8,2" CornerRadius="10">
+                        <TextBlock Text="{x:Bind ViewModel.TotalAssetCount, Mode=OneWay}" FontSize="12" AutomationProperties.Name="Total accounts"/>
+                    </Border>
+                </StackPanel>
 
                 <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
                     <Button Style="{StaticResource SmallHeaderAccentButtonStyle}" Click="AddAsset_Click">
@@ -34,60 +39,27 @@
                             <TextBlock Text="Transfer" FontSize="12" />
                         </StackPanel>
                     </Button>
-                    <Button Style="{StaticResource SmallHeaderIconButton}" Command="{x:Bind ViewModel.LoadAssetsCommand}" ToolTipService.ToolTip="Refresh Assets">
-                        <FontIcon Glyph="&#xE72C;" FontSize="12" />
-                    </Button>
+
                 </StackPanel>
             </Grid>
 
             <!-- Loading Indicator -->
             <ProgressBar IsIndeterminate="True" Visibility="{x:Bind ViewModel.IsLoading, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}}" />
 
-            <!-- 2. Portfolio KPI Metric Cards: 4 Compact Cards in 1 Row -->
-            <Grid ColumnSpacing="12">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="*" />
-                </Grid.ColumnDefinitions>
-
-                <!-- 1. Total Portfolio Net Worth -->
+            <controls:MetricPanel>
                 <controls:KpiCardControl
-                    Grid.Column="0"
-                    Title="Portfolio Value"
-                    Value="{x:Bind ViewModel.TotalPortfolioValue, Mode=OneWay, Converter={StaticResource CurrencyConverter}}"
-                    Subtitle="Total asset valuation"
-                    Glyph="&#xE8EC;"
-                    ShowActionIcon="False" />
-
-                <!-- 2. Liquid Cash & Bank Balances -->
+                    Title="Portfolio" Subtitle="Current asset value"
+                    Glyph="&#xE8EC;" IconBrush="{StaticResource PortfolioBrush}"
+                    Value="{x:Bind ViewModel.TotalPortfolioValue, Mode=OneWay, Converter={StaticResource MetricCurrencyConverter}}" />
                 <controls:KpiCardControl
-                    Grid.Column="1"
-                    Title="Liquid Cash &amp; Banks"
-                    Value="{x:Bind ViewModel.LiquidCashValue, Mode=OneWay, Converter={StaticResource CurrencyConverter}}"
-                    Subtitle="Readily accessible liquidity"
-                    Glyph="&#xE8C7;"
-                    ShowActionIcon="False" />
-
-                <!-- 3. Investments & Growth -->
+                    Title="Liquid cash" Subtitle="Cash and bank balances"
+                    Glyph="&#xE8C7;" IconBrush="{StaticResource FlowIncomeBrush}"
+                    Value="{x:Bind ViewModel.LiquidCashValue, Mode=OneWay, Converter={StaticResource MetricCurrencyConverter}}" />
                 <controls:KpiCardControl
-                    Grid.Column="2"
-                    Title="Investments &amp; Growth"
-                    Value="{x:Bind ViewModel.InvestedValue, Mode=OneWay, Converter={StaticResource CurrencyConverter}}"
-                    Subtitle="Market &amp; long-term holdings"
-                    Glyph="&#xEAFC;"
-                    ShowActionIcon="False" />
-
-                <!-- 4. Active Accounts Count -->
-                <controls:KpiCardControl
-                    Grid.Column="3"
-                    Title="Active Accounts"
-                    Value="{x:Bind ViewModel.TotalAssetCount, Mode=OneWay}"
-                    Subtitle="Configured financial accounts"
-                    Glyph="&#xE716;"
-                    ShowActionIcon="False" />
-            </Grid>
+                    Title="Investments" Subtitle="Long-term holdings"
+                    Glyph="&#xEAFC;" IconBrush="{StaticResource FlowSavingsBrush}"
+                    Value="{x:Bind ViewModel.InvestedValue, Mode=OneWay, Converter={StaticResource MetricCurrencyConverter}}" />
+            </controls:MetricPanel>
 
             <!-- 3. Search & Filter Bar Card -->
             <Border Style="{StaticResource FluentSubtleCardStyle}" Padding="12,8">

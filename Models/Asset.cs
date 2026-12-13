@@ -46,10 +46,10 @@ public class Asset
     public string CurrencySymbol => CountryCurrencyData.GetCurrencySymbol(Currency);
 
     [JsonIgnore]
-    public string FormattedValue => $"{CurrencySymbol}{Value:N2}";
+    public string FormattedValue => $"{CurrencySymbol}{CountryCurrencyData.FormatAmount(Value, Currency)}";
 
     [JsonIgnore]
-    public string DisplayNameWithBalance => $"{Name} ({CurrencySymbol}{Value:N2})";
+    public string DisplayNameWithBalance => $"{Name} ({CurrencySymbol}{CountryCurrencyData.FormatAmount(Value, Currency)})";
 
     [JsonIgnore]
     public double BaseValue { get; set; }
@@ -58,7 +58,7 @@ public class Asset
     public string? BaseCurrency { get; set; }
 
     [JsonIgnore]
-    public string FormattedBaseValue => $"≈ {CountryCurrencyData.GetCurrencySymbol(BaseCurrency)}{BaseValue:N2}";
+    public string FormattedBaseValue => $"≈ {CountryCurrencyData.GetCurrencySymbol(BaseCurrency)}{CountryCurrencyData.FormatAmount(BaseValue, BaseCurrency)}";
 
     [JsonIgnore]
     public bool ShowBaseValue => !string.IsNullOrWhiteSpace(BaseCurrency) &&

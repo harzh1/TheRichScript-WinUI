@@ -75,13 +75,13 @@ public class Debt
     public string CurrencySymbol => CountryCurrencyData.GetCurrencySymbol(Currency);
 
     [JsonIgnore]
-    public string FormattedAmount => $"{CurrencySymbol}{Amount:N2}";
+    public string FormattedAmount => $"{CurrencySymbol}{CountryCurrencyData.FormatAmount(Amount, Currency)}";
 
     [JsonIgnore]
-    public string FormattedSettledAmount => $"{CurrencySymbol}{SettledAmount:N2}";
+    public string FormattedSettledAmount => $"{CurrencySymbol}{CountryCurrencyData.FormatAmount(SettledAmount, Currency)}";
 
     [JsonIgnore]
-    public string FormattedRemaining => $"{CurrencySymbol}{RemainingAmount:N2}";
+    public string FormattedRemaining => $"{CurrencySymbol}{CountryCurrencyData.FormatAmount(RemainingAmount, Currency)}";
 
     [JsonIgnore]
     public double BaseAmount { get; set; }
@@ -93,7 +93,7 @@ public class Debt
     public string? BaseCurrency { get; set; }
 
     [JsonIgnore]
-    public string FormattedBaseRemaining => $"≈ {CountryCurrencyData.GetCurrencySymbol(BaseCurrency)}{BaseRemainingAmount:N2}";
+    public string FormattedBaseRemaining => $"≈ {CountryCurrencyData.GetCurrencySymbol(BaseCurrency)}{CountryCurrencyData.FormatAmount(BaseRemainingAmount, BaseCurrency)}";
 
     [JsonIgnore]
     public bool ShowBaseValue => !string.IsNullOrWhiteSpace(BaseCurrency) &&
@@ -101,7 +101,7 @@ public class Debt
                                  !string.Equals(Currency, BaseCurrency, StringComparison.OrdinalIgnoreCase);
 
     [JsonIgnore]
-    public string FormattedSettlement => $"{CurrencySymbol}{SettledAmount:N2} of {CurrencySymbol}{Amount:N2} settled";
+    public string FormattedSettlement => $"{CurrencySymbol}{CountryCurrencyData.FormatAmount(SettledAmount, Currency)} of {CurrencySymbol}{CountryCurrencyData.FormatAmount(Amount, Currency)} settled";
 
     [JsonIgnore]
     public string TypeGlyph => IsLent ? "\uE896" : "\uE898";

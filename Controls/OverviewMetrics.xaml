@@ -1,0 +1,12 @@
+<UserControl
+    x:Class="TheRichScript_WinUI.Controls.OverviewMetrics"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:TheRichScript_WinUI.Controls">
+    <controls:MetricPanel>
+        <controls:KpiCardControl x:Name="PortfolioTile"/>
+        <controls:KpiCardControl x:Name="IncomeTile"/>
+        <controls:KpiCardControl x:Name="ExpensesTile"/>
+        <controls:KpiCardControl x:Name="SavingsTile"/>
+    </controls:MetricPanel>
+</UserControl>

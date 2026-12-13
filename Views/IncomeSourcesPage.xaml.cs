@@ -15,9 +15,12 @@ public sealed partial class IncomeSourcesPage : Page
 
     public IncomeSourcesPage()
     {
+        NavigationCacheMode = Microsoft.UI.Xaml.Navigation.NavigationCacheMode.Enabled;
         InitializeComponent();
         ViewModel = App.GetService<IncomeSourcesViewModel>();
         DataContext = ViewModel;
+        Loaded += (_, _) => ViewModel.Attach();
+        Unloaded += (_, _) => ViewModel.Detach();
     }
 
     protected override async void OnNavigatedTo(NavigationEventArgs e)

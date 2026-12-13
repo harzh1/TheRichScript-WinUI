@@ -9,7 +9,7 @@
     xmlns:controls="using:TheRichScript_WinUI.Controls"
     mc:Ignorable="d">
 
-    <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="24,20,24,0">
+    <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="24,16,24,0">
         <StackPanel Spacing="16" MaxWidth="1400">
 
             <!-- 1. Header Row (Title on Left, Actions on Right) -->
@@ -19,7 +19,7 @@
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
 
-                <TextBlock Text="Income Streams &amp; Sources" Style="{StaticResource PageHeaderTextStyle}" FontSize="22" VerticalAlignment="Center" />
+                <TextBlock Text="Income sources" Style="{StaticResource PageHeaderTextStyle}" FontSize="22" VerticalAlignment="Center" />
 
                 <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
                     <Button Style="{StaticResource SmallHeaderAccentButtonStyle}" Click="AddIncomeSource_Click">
@@ -28,61 +28,31 @@
                             <TextBlock Text="Add Income Source" FontSize="12" />
                         </StackPanel>
                     </Button>
-                    <Button Style="{StaticResource SmallHeaderIconButton}" Command="{x:Bind ViewModel.LoadIncomeSourcesCommand}" ToolTipService.ToolTip="Refresh Income Sources">
-                        <FontIcon Glyph="&#xE72C;" FontSize="12" />
-                    </Button>
+
                 </StackPanel>
             </Grid>
 
             <!-- Loading Indicator -->
             <ProgressBar IsIndeterminate="True" Visibility="{x:Bind ViewModel.IsLoading, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}}" />
 
-            <!-- 2. KPI Summary Metric Cards: 4 Compact Cards in 1 Row -->
-            <Grid ColumnSpacing="12">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="*" />
-                </Grid.ColumnDefinitions>
-
-                <!-- 1. Active Inflows -->
-                <!-- 1. Active Inflows -->
+            <controls:MetricPanel>
                 <controls:KpiCardControl
-                    Grid.Column="0"
-                    Title="Active Inflow"
-                    Value="{x:Bind ViewModel.TotalActiveMonthly, Mode=OneWay, Converter={StaticResource CurrencyConverter}}"
-                    Subtitle="Salary &amp; earned income"
-                    Glyph="&#xEAFC;"
-                    ShowActionIcon="False" />
-
-                <!-- 2. Passive Inflows -->
+                    Title="Active income" Subtitle="Monthly earnings"
+                    Glyph="&#xEAFC;" IconBrush="{StaticResource PortfolioBrush}"
+                    Value="{x:Bind ViewModel.TotalActiveMonthly, Mode=OneWay, Converter={StaticResource MetricCurrencyConverter}}" />
                 <controls:KpiCardControl
-                    Grid.Column="1"
-                    Title="Passive Inflow"
-                    Value="{x:Bind ViewModel.TotalPassiveMonthly, Mode=OneWay, Converter={StaticResource CurrencyConverter}}"
-                    Subtitle="Dividends, rental &amp; interest"
-                    Glyph="&#xE8D4;"
-                    ShowActionIcon="False" />
-
-                <!-- 3. Combined Estimated Monthly Inflow -->
+                    Title="Passive income" Subtitle="Monthly returns"
+                    Glyph="&#xE8D4;" IconBrush="{StaticResource FlowSavingsBrush}"
+                    Value="{x:Bind ViewModel.TotalPassiveMonthly, Mode=OneWay, Converter={StaticResource MetricCurrencyConverter}}" />
                 <controls:KpiCardControl
-                    Grid.Column="2"
-                    Title="Projected Inflow"
-                    Value="{x:Bind ViewModel.TotalExpectedMonthly, Mode=OneWay, Converter={StaticResource CurrencyConverter}}"
-                    Subtitle="Combined estimated monthly"
-                    Glyph="&#xE8EC;"
-                    ShowActionIcon="False" />
-
-                <!-- 4. Received This Month -->
+                    Title="Projected" Subtitle="Expected this month"
+                    Glyph="&#xE8EC;" IconBrush="{StaticResource FlowExpenseBrush}"
+                    Value="{x:Bind ViewModel.TotalExpectedMonthly, Mode=OneWay, Converter={StaticResource MetricCurrencyConverter}}" />
                 <controls:KpiCardControl
-                    Grid.Column="3"
-                    Title="Received This Month"
-                    Value="{x:Bind ViewModel.TotalReceivedThisMonth, Mode=OneWay, Converter={StaticResource CurrencyConverter}}"
-                    Subtitle="Actual realized inflows"
-                    Glyph="&#xE809;"
-                    ShowActionIcon="False" />
-            </Grid>
+                    Title="Received" Subtitle="Income this month"
+                    Glyph="&#xE809;" IconBrush="{StaticResource FlowIncomeBrush}"
+                    Value="{x:Bind ViewModel.TotalReceivedThisMonth, Mode=OneWay, Converter={StaticResource MetricCurrencyConverter}}" />
+            </controls:MetricPanel>
 
             <!-- 3. Search & Filter Bar Card -->
             <Border Style="{StaticResource FluentSubtleCardStyle}" Padding="12,8">

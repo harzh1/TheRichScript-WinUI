@@ -19,7 +19,12 @@
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
 
-                <TextBlock Text="Debts &amp; Personal Loans" Style="{StaticResource PageHeaderTextStyle}" FontSize="22" VerticalAlignment="Center" />
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Spacing="9">
+                    <TextBlock Text="Debts &amp; Loans" Style="{StaticResource PageHeaderTextStyle}" FontSize="22"/>
+                    <Border VerticalAlignment="Center" Background="{ThemeResource SubtleFillColorSecondaryBrush}" Padding="8,2" CornerRadius="10">
+                        <TextBlock Text="{x:Bind ViewModel.TotalDebtsCount, Mode=OneWay}" FontSize="12" AutomationProperties.Name="Total loans"/>
+                    </Border>
+                </StackPanel>
 
                 <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
                     <!-- Toggle to show/hide settled debts -->
@@ -36,65 +41,32 @@
                             <TextBlock Text="Record Debt" FontSize="12" />
                         </StackPanel>
                     </Button>
-                    <Button Style="{StaticResource SmallHeaderIconButton}" Command="{x:Bind ViewModel.LoadDebtsCommand}" ToolTipService.ToolTip="Refresh Debts">
-                        <FontIcon Glyph="&#xE72C;" FontSize="12" />
-                    </Button>
+
                 </StackPanel>
             </Grid>
 
             <!-- Loading Indicator -->
             <ProgressBar IsIndeterminate="True" Visibility="{x:Bind ViewModel.IsLoading, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}}" />
 
-            <!-- 2. KPI Summary Metric Cards: 4 Compact Cards in 1 Row -->
-            <Grid ColumnSpacing="12">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="*" />
-                </Grid.ColumnDefinitions>
-
-                <!-- 1. Money Lent -->
+            <controls:MetricPanel>
                 <controls:KpiCardControl
-                    Grid.Column="0"
-                    Title="Money Lent"
-                    Value="{x:Bind ViewModel.TotalLentPending, Mode=OneWay, Converter={StaticResource CurrencyConverter}}"
-                    Subtitle="Receivable from borrowers"
-                    Glyph="&#xE896;"
-                    ShowActionIcon="False" />
-
-                <!-- 2. Money Borrowed -->
+                    Title="Owed to you" Subtitle="Outstanding loans"
+                    Glyph="&#xE896;" IconBrush="{StaticResource FlowIncomeBrush}"
+                    Value="{x:Bind ViewModel.TotalLentPending, Mode=OneWay, Converter={StaticResource MetricCurrencyConverter}}" />
                 <controls:KpiCardControl
-                    Grid.Column="1"
-                    Title="Money Borrowed"
-                    Value="{x:Bind ViewModel.TotalBorrowedPending, Mode=OneWay, Converter={StaticResource CurrencyConverter}}"
-                    Subtitle="Payable to lenders"
-                    Glyph="&#xE898;"
-                    ShowActionIcon="False" />
-
-                <!-- 3. Net Position -->
+                    Title="You owe" Subtitle="Outstanding debt"
+                    Glyph="&#xE898;" IconBrush="{StaticResource FlowExpenseBrush}"
+                    Value="{x:Bind ViewModel.TotalBorrowedPending, Mode=OneWay, Converter={StaticResource MetricCurrencyConverter}}" />
                 <controls:KpiCardControl
-                    Grid.Column="2"
-                    Title="Net Receivable"
-                    Value="{x:Bind ViewModel.NetReceivable, Mode=OneWay, Converter={StaticResource CurrencyConverter}}"
-                    Subtitle="Lent minus borrowed balance"
-                    Glyph="&#xE8D4;"
-                    ShowActionIcon="False" />
-
-                <!-- 4. Total Debt Records -->
-                <controls:KpiCardControl
-                    Grid.Column="3"
-                    Title="Total Loans"
-                    Value="{x:Bind ViewModel.TotalDebtsCount, Mode=OneWay}"
-                    Subtitle="Active loan contracts"
-                    Glyph="&#xE7C1;"
-                    ShowActionIcon="False" />
-            </Grid>
+                    Title="Net balance" Subtitle="Receivables less debt"
+                    Glyph="&#xE8D4;" IconBrush="{StaticResource PortfolioBrush}"
+                    Value="{x:Bind ViewModel.NetReceivable, Mode=OneWay, Converter={StaticResource MetricCurrencyConverter}}" />
+            </controls:MetricPanel>
 
             <!-- 3. Pivot Section: Lent vs Borrowed with StaggeredLayout -->
             <Pivot Margin="0,-4,0,0">
                 <!-- Lent Tab -->
-                <PivotItem Header="Money Lent (Receivables)">
+                <PivotItem Header="Lent">
                     <StackPanel Spacing="12" Margin="0,8,0,0">
                         <TextBlock Text="No active lent records." Foreground="{ThemeResource TextFillColorSecondaryBrush}" FontSize="12" Visibility="{x:Bind ViewModel.FilteredLentDebts.Count, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}, ConverterParameter=Inverse}" />
 
@@ -190,7 +162,7 @@
                 </PivotItem>
 
                 <!-- Borrowed Tab -->
-                <PivotItem Header="Money Borrowed (Payables)">
+                <PivotItem Header="Borrowed">
                     <StackPanel Spacing="12" Margin="0,8,0,0">
                         <TextBlock Text="No active borrowed records. Click 'Record Debt' to track money you've borrowed." Foreground="{ThemeResource TextFillColorSecondaryBrush}" FontSize="12" Visibility="{x:Bind ViewModel.FilteredBorrowedDebts.Count, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}, ConverterParameter=Inverse}" />
 

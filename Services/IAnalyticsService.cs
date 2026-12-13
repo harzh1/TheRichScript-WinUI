@@ -7,7 +7,6 @@ namespace TheRichScript_WinUI.Services;
 public interface IAnalyticsService
 {
     Task<ApiResponse<AnalyticsSummary>> GetAnalyticsSummaryAsync(string? month = null, int? tzOffset = null);
-    Task<ApiResponse<object>> TriggerCronJobsAsync();
 }
 
 public class AnalyticsService : IAnalyticsService
@@ -29,10 +28,5 @@ public class AnalyticsService : IAnalyticsService
         }
 
         return await _apiService.GetAsync<AnalyticsSummary>(endpoint);
-    }
-
-    public async Task<ApiResponse<object>> TriggerCronJobsAsync()
-    {
-        return await _apiService.PostAsync<object>("cron/trigger");
     }
 }

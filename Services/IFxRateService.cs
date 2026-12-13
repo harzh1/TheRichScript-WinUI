@@ -14,7 +14,7 @@ public interface IFxRateService
     Task<(double convertedAmount, double rate)> ConvertAmountAsync(double amount, string fromCurrency, string toCurrency, double? customRate = null);
     double GetExchangeRate(string? fromCurrency, string? toCurrency);
     double ConvertAmount(double amount, string? fromCurrency, string? toCurrency);
-    Task PreloadRatesAsync(IEnumerable<string> fromCurrencies, string toCurrency);
+    Task<bool> PreloadRatesAsync(IEnumerable<string> fromCurrencies, string toCurrency);
 }
 
 public class FxRateService : IFxRateService
@@ -90,15 +90,21 @@ public class FxRateService : IFxRateService
         return Math.Round(amount * rate, 2);
     }
 
-    public async Task PreloadRatesAsync(IEnumerable<string> fromCurrencies, string toCurrency)
+    // Only ask the UI to recalculate if a live quote changed a displayed rate.
+    public async Task<bool> PreloadRatesAsync(IEnumerable<string> fromCurrencies, string toCurrency)
     {
         var to = string.IsNullOrWhiteSpace(toCurrency) ? "INR" : toCurrency.Trim().ToUpperInvariant();
         var tasks = fromCurrencies
             .Where(c => !string.IsNullOrWhiteSpace(c) && !string.Equals(c, to, StringComparison.OrdinalIgnoreCase))
             .Distinct(StringComparer.OrdinalIgnoreCase)
-            .Select(c => GetExchangeRateAsync(c, to));
+            .Select(async c =>
+            {
+                var previous = GetExchangeRate(c, to);
+                var live = await GetExchangeRateAsync(c, to);
+                return live.HasValue && live.Value != previous;
+            });
 
-        await Task.WhenAll(tasks);
+        return (await Task.WhenAll(tasks)).Any(changed => changed);
     }
 
     public async Task<double?> GetExchangeRateAsync(string fromCurrency, string toCurrency)
@@ -130,10 +136,8 @@ public class FxRateService : IFxRateService
             return liveRate.Value;
         }
 
-        // Fallback to static offline rates
-        var fallbackRate = GetFallbackRate(from, to);
-        _cache[cacheKey] = (fallbackRate, DateTime.UtcNow.AddMinutes(15));
-        return fallbackRate;
+        // UI quotes must never label an offline estimate as live.
+        return null;
     }
 
     public async Task<(double convertedAmount, double rate)> ConvertAmountAsync(

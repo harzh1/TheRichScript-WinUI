@@ -13,7 +13,6 @@ public partial class LoginViewModel : ObservableObject
     private readonly IAuthService _authService;
     private readonly INavigationService _navigationService;
     private readonly ISettingsService _settingsService;
-    private readonly IDataCacheService _dataCacheService;
 
     [ObservableProperty]
     private string email = string.Empty;
@@ -36,13 +35,11 @@ public partial class LoginViewModel : ObservableObject
     public LoginViewModel(
         IAuthService authService,
         INavigationService navigationService,
-        ISettingsService settingsService,
-        IDataCacheService dataCacheService)
+        ISettingsService settingsService)
     {
         _authService = authService;
         _navigationService = navigationService;
         _settingsService = settingsService;
-        _dataCacheService = dataCacheService;
         apiBaseUrl = _settingsService.Settings.ApiBaseUrl;
     }
 
@@ -79,8 +76,6 @@ public partial class LoginViewModel : ObservableObject
             if (response.Success)
             {
                 LogMessage($"Login succeeded for: {Email.Trim()}");
-                LoadingStatusText = "Loading data...";
-                await _dataCacheService.WarmUpAllDataAsync();
                 _navigationService.NavigateRoot(typeof(Views.ShellPage));
             }
             else

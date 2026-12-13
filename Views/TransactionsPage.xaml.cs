@@ -20,6 +20,9 @@ public sealed partial class TransactionsPage : Page
     {
         ViewModel = App.GetService<TransactionsViewModel>();
         DataContext = ViewModel;
+        Loaded += (_, _) => ViewModel.Attach();
+        Unloaded += (_, _) => ViewModel.Detach();
+        NavigationCacheMode = Microsoft.UI.Xaml.Navigation.NavigationCacheMode.Enabled;
         InitializeComponent();
 
         Loaded += TransactionsPage_Loaded;

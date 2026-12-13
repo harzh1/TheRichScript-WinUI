@@ -28,7 +28,6 @@ public partial class App : Application
         AppDomain.CurrentDomain.UnhandledException += CurrentDomain_UnhandledException;
 
         InitializeComponent();
-        Helpers.LiveChartsConfig.Configure();
         _serviceProvider = ConfigureServices();
     }
 
@@ -84,17 +83,6 @@ public partial class App : Application
         };
     }
 
-    public static void SetAppTheme(string? theme)
-    {
-        var elementTheme = GetElementTheme(theme);
-        if (MainWindowInstance?.Content is FrameworkElement root)
-        {
-            root.RequestedTheme = elementTheme;
-        }
-
-        (MainWindowInstance as MainWindow)?.UpdateTitleBarTheme(elementTheme);
-    }
-
     protected override async void OnLaunched(LaunchActivatedEventArgs args)
     {
         try
@@ -126,7 +114,6 @@ public partial class App : Application
 
             var authService = GetService<IAuthService>();
             var navService = GetService<INavigationService>();
-            var dataCacheService = GetService<IDataCacheService>();
 
             authService.SessionExpired += () =>
             {
@@ -136,10 +123,11 @@ public partial class App : Application
                 });
             };
 
+            var catalog = CountryCurrencyData.LoadAsync(GetService<IApiService>(), settingsService.Settings);
             var autoLoggedIn = await authService.AutoLoginAsync();
+            await catalog;
             if (autoLoggedIn)
             {
-                _ = dataCacheService.WarmUpAllDataAsync();
                 navService.NavigateRoot(typeof(Views.ShellPage));
             }
             else

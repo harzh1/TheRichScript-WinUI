@@ -63,17 +63,17 @@ public class NavigationService : INavigationService
     {
         if (_shellFrame == null) return false;
         if (_shellFrame.CurrentSourcePageType == pageType && parameter == null) return false;
-        transitionInfo ??= new SlideNavigationTransitionInfo { Effect = SlideNavigationTransitionEffect.FromRight };
-        var result = _shellFrame.Navigate(pageType, parameter, transitionInfo);
-        CanGoBackChanged?.Invoke(CanGoBack);
-        return result;
+        transitionInfo ??= new EntranceNavigationTransitionInfo();
+        return _shellFrame.Navigate(pageType, parameter, transitionInfo);
     }
 
     public bool NavigateRoot(Type pageType, object? parameter = null)
     {
         if (_rootFrame == null) return false;
-        var result = _rootFrame.Navigate(pageType, parameter, new EntranceNavigationTransitionInfo());
-        _rootFrame.BackStack.Clear();
+        var rootFrame = _rootFrame;
+        if (_shellFrame != rootFrame) Initialize(rootFrame, rootFrame);
+        var result = rootFrame.Navigate(pageType, parameter, new EntranceNavigationTransitionInfo());
+        rootFrame.BackStack.Clear();
         CanGoBackChanged?.Invoke(CanGoBack);
         return result;
     }
@@ -83,13 +83,11 @@ public class NavigationService : INavigationService
         if (_shellFrame != null && _shellFrame.CanGoBack)
         {
             _shellFrame.GoBack();
-            CanGoBackChanged?.Invoke(CanGoBack);
             return true;
         }
         if (_rootFrame != null && _rootFrame.CanGoBack)
         {
             _rootFrame.GoBack();
-            CanGoBackChanged?.Invoke(CanGoBack);
             return true;
         }
         return false;

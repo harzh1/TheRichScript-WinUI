@@ -16,9 +16,12 @@ public sealed partial class GoalsPage : Page
 
     public GoalsPage()
     {
+        NavigationCacheMode = Microsoft.UI.Xaml.Navigation.NavigationCacheMode.Enabled;
         InitializeComponent();
         ViewModel = App.GetService<GoalsViewModel>();
         DataContext = ViewModel;
+        Loaded += (_, _) => ViewModel.Attach();
+        Unloaded += (_, _) => ViewModel.Detach();
 
         Loaded += GoalsPage_Loaded;
     }

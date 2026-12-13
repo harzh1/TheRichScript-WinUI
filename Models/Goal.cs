@@ -137,10 +137,10 @@ public class Goal : INotifyPropertyChanged
     public string CurrencySymbol => CountryCurrencyData.GetCurrencySymbol(Currency);
 
     [JsonIgnore]
-    public string FormattedCurrentAmount => $"{CurrencySymbol}{CurrentAmount:N2}";
+    public string FormattedCurrentAmount => $"{CurrencySymbol}{CountryCurrencyData.FormatAmount(CurrentAmount, Currency)}";
 
     [JsonIgnore]
-    public string FormattedTargetAmount => $"{CurrencySymbol}{TargetAmount:N2}";
+    public string FormattedTargetAmount => $"{CurrencySymbol}{CountryCurrencyData.FormatAmount(TargetAmount, Currency)}";
 
     [JsonIgnore]
     public string FormattedProgress => $"{CurrencySymbol}{CurrentAmount:N0} / {CurrencySymbol}{TargetAmount:N0} ({ProgressPercentage:F1}%)";

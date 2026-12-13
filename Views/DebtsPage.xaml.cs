@@ -16,9 +16,12 @@ public sealed partial class DebtsPage : Page
 
     public DebtsPage()
     {
+        NavigationCacheMode = Microsoft.UI.Xaml.Navigation.NavigationCacheMode.Enabled;
         InitializeComponent();
         ViewModel = App.GetService<DebtsViewModel>();
         DataContext = ViewModel;
+        Loaded += (_, _) => ViewModel.Attach();
+        Unloaded += (_, _) => ViewModel.Detach();
 
         Loaded += DebtsPage_Loaded;
     }

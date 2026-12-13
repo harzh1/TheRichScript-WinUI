@@ -9,11 +9,13 @@
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
                 <XamlControlsResources xmlns="using:Microsoft.UI.Xaml.Controls" />
+                <charts:XamlChartsResources xmlns:charts="using:Microsoft.UI.Xaml.Controls.Charts" />
                 <ResourceDictionary Source="ms-appx:///Styles/Styles.xaml" />
             </ResourceDictionary.MergedDictionaries>
 
             <!-- Global Converters -->
             <converters:CurrencyConverter x:Key="CurrencyConverter" />
+            <converters:CurrencyConverter x:Key="MetricCurrencyConverter" Compact="True" />
             <converters:AmountColorConverter x:Key="AmountColorConverter" />
             <converters:DateTimeFormatConverter x:Key="DateTimeFormatConverter" />
             <converters:BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter" />

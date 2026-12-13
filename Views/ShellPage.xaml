@@ -1,5 +1,6 @@
 <Page
     x:Class="TheRichScript_WinUI.Views.ShellPage"
+    KeyboardAcceleratorPlacementMode="Hidden"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
@@ -7,6 +8,9 @@
     xmlns:vm="using:TheRichScript_WinUI.ViewModels"
     mc:Ignorable="d">
 
+    <Page.KeyboardAccelerators>
+        <KeyboardAccelerator Key="F5" Invoked="RefreshKey"/>
+    </Page.KeyboardAccelerators>
     <Grid Background="Transparent">
         <NavigationView
             x:Name="NavView"
@@ -69,19 +73,20 @@
                     </NavigationViewItem.Icon>
                 </NavigationViewItem>
 
-                <NavigationViewItem Content="Assets &amp; Accounts" Tag="Assets">
+                <NavigationViewItem Content="Accounts" Tag="Assets">
                     <NavigationViewItem.Icon>
                         <ImageIcon Source="ms-appx:///Assets/Icons/nav_assets.png" Width="20" Height="20" />
                     </NavigationViewItem.Icon>
                 </NavigationViewItem>
 
-                <NavigationViewItem Content="Income Sources" Tag="IncomeSources">
+                <NavigationViewItem Content="Analytics" Tag="Analytics">
                     <NavigationViewItem.Icon>
-                        <ImageIcon Source="ms-appx:///Assets/Icons/nav_income.png" Width="20" Height="20" />
+                        <ImageIcon Source="ms-appx:///Assets/Icons/nav_analytics.png" Width="20" Height="20" />
                     </NavigationViewItem.Icon>
                 </NavigationViewItem>
 
-                <NavigationViewItem Content="Budgets &amp; Plans" Tag="BudgetsPlans">
+                <NavigationViewItemHeader Content="Planning" />
+                <NavigationViewItem Content="Budgets" Tag="Budgets">
                     <NavigationViewItem.Icon>
                         <ImageIcon Source="ms-appx:///Assets/Icons/nav_budgets.png" Width="20" Height="20" />
                     </NavigationViewItem.Icon>
@@ -99,20 +104,10 @@
                     </NavigationViewItem.Icon>
                 </NavigationViewItem>
 
-                <NavigationViewItem Content="Analytics &amp; Trends" Tag="Analytics">
-                    <NavigationViewItem.Icon>
-                        <ImageIcon Source="ms-appx:///Assets/Icons/nav_analytics.png" Width="20" Height="20" />
-                    </NavigationViewItem.Icon>
-                </NavigationViewItem>
-
-                <NavigationViewItem Content="Categories &amp; Limits" Tag="Categories">
-                    <NavigationViewItem.Icon>
-                        <ImageIcon Source="ms-appx:///Assets/Icons/nav_categories.png" Width="20" Height="20" />
-                    </NavigationViewItem.Icon>
-                </NavigationViewItem>
             </NavigationView.MenuItems>
 
             <NavigationView.FooterMenuItems>
+                <NavigationViewItemSeparator />
                 <NavigationViewItem Content="Settings" Tag="Settings">
                     <NavigationViewItem.Icon>
                         <ImageIcon Source="ms-appx:///Assets/Icons/nav_settings.png" Width="20" Height="20" />
@@ -120,14 +115,32 @@
                 </NavigationViewItem>
             </NavigationView.FooterMenuItems>
 
-            <!-- Content Area Frame -->
-            <Frame x:Name="ContentFrame">
-                <Frame.ContentTransitions>
-                    <TransitionCollection>
-                        <NavigationThemeTransition />
-                    </TransitionCollection>
-                </Frame.ContentTransitions>
-            </Frame>
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                </Grid.RowDefinitions>
+                <SelectorBar x:Name="TransactionTabs" Visibility="Collapsed" Margin="20,4,20,0"
+                             AutomationProperties.Name="Transactions" SelectionChanged="TabChanged">
+                    <SelectorBarItem Text="History" Tag="Transactions"/>
+                    <SelectorBarItem Text="Scheduled" Tag="BudgetsPlans"/>
+                    <SelectorBarItem Text="Income Sources" Tag="IncomeSources"/>
+                    <SelectorBarItem Text="Templates" Tag="Templates"/>
+                </SelectorBar>
+                <SelectorBar x:Name="BudgetTabs" Visibility="Collapsed" Margin="20,4,20,0"
+                             AutomationProperties.Name="Budgets" SelectionChanged="TabChanged">
+                    <SelectorBarItem Text="Overview" Tag="Budgets"/>
+                    <SelectorBarItem Text="Categories" Tag="Categories"/>
+                </SelectorBar>
+                <Frame x:Name="ContentFrame" Grid.Row="1" CacheSize="11">
+                    <Frame.ContextFlyout>
+                        <MenuFlyout>
+                            <MenuFlyoutItem x:Name="RefreshMenu" Text="Refresh" KeyboardAcceleratorTextOverride="F5"
+                                            Click="RefreshPage" Icon="Refresh"/>
+                        </MenuFlyout>
+                    </Frame.ContextFlyout>
+                </Frame>
+            </Grid>
         </NavigationView>
 
         <!-- Global Action Processing Overlay & Interaction Blocker -->

@@ -14,9 +14,12 @@ public sealed partial class CategoriesPage : Page
 
     public CategoriesPage()
     {
+        NavigationCacheMode = Microsoft.UI.Xaml.Navigation.NavigationCacheMode.Enabled;
         InitializeComponent();
         ViewModel = App.GetService<CategoriesViewModel>();
         DataContext = ViewModel;
+        Loaded += (_, _) => ViewModel.Attach();
+        Unloaded += (_, _) => ViewModel.Detach();
 
         Loaded += CategoriesPage_Loaded;
     }

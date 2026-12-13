@@ -16,9 +16,12 @@ public sealed partial class AssetsPage : Page
 
     public AssetsPage()
     {
+        NavigationCacheMode = Microsoft.UI.Xaml.Navigation.NavigationCacheMode.Enabled;
         InitializeComponent();
         ViewModel = App.GetService<AssetsViewModel>();
         DataContext = ViewModel;
+        Loaded += (_, _) => ViewModel.Attach();
+        Unloaded += (_, _) => ViewModel.Detach();
 
         Loaded += AssetsPage_Loaded;
     }

@@ -29,60 +29,31 @@
                             <TextBlock Text="New Goal" FontSize="12" />
                         </StackPanel>
                     </Button>
-                    <Button Style="{StaticResource SmallHeaderIconButton}" Command="{x:Bind ViewModel.LoadGoalsCommand}" ToolTipService.ToolTip="Refresh Goals">
-                        <FontIcon Glyph="&#xE72C;" FontSize="12" />
-                    </Button>
+
                 </StackPanel>
             </Grid>
 
             <!-- Loading Indicator -->
             <ProgressBar IsIndeterminate="True" Visibility="{x:Bind ViewModel.IsLoading, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}}" />
 
-            <!-- 2. Summary KPI Metric Cards: 4 Compact Cards in 1 Row -->
-            <Grid ColumnSpacing="12">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="*" />
-                </Grid.ColumnDefinitions>
-
-                <!-- 1. Total Goals Target -->
+            <controls:MetricPanel>
                 <controls:KpiCardControl
-                    Grid.Column="0"
-                    Title="Total Target"
-                    Value="{x:Bind ViewModel.TotalTargetAmount, Mode=OneWay, Converter={StaticResource CurrencyConverter}}"
-                    Subtitle="Cumulative savings objective"
-                    Glyph="&#xE706;"
-                    ShowActionIcon="False" />
-
-                <!-- 2. Total Saved So Far -->
+                    Title="Target"
+                    Glyph="&#xE706;" IconBrush="{StaticResource PortfolioBrush}"
+                    Value="{x:Bind ViewModel.TotalTargetAmount, Mode=OneWay, Converter={StaticResource MetricCurrencyConverter}}" />
                 <controls:KpiCardControl
-                    Grid.Column="1"
-                    Title="Total Saved"
-                    Value="{x:Bind ViewModel.TotalSavedAmount, Mode=OneWay, Converter={StaticResource CurrencyConverter}}"
-                    Subtitle="Accumulated goal savings"
-                    Glyph="&#xEAFC;"
-                    ShowActionIcon="False" />
-
-                <!-- 3. Remaining To Save -->
+                    Title="Saved"
+                    Glyph="&#xEAFC;" IconBrush="{StaticResource FlowIncomeBrush}"
+                    Value="{x:Bind ViewModel.TotalSavedAmount, Mode=OneWay, Converter={StaticResource MetricCurrencyConverter}}" />
                 <controls:KpiCardControl
-                    Grid.Column="2"
                     Title="Remaining"
-                    Value="{x:Bind ViewModel.RemainingTargetAmount, Mode=OneWay, Converter={StaticResource CurrencyConverter}}"
-                    Subtitle="Outstanding balance to achieve"
-                    Glyph="&#xE916;"
-                    ShowActionIcon="False" />
-
-                <!-- 4. Overall Progress -->
+                    Glyph="&#xE916;" IconBrush="{StaticResource FlowExpenseBrush}"
+                    Value="{x:Bind ViewModel.RemainingTargetAmount, Mode=OneWay, Converter={StaticResource MetricCurrencyConverter}}" />
                 <controls:KpiCardControl
-                    Grid.Column="3"
-                    Title="Overall Progress"
-                    Value="{x:Bind ViewModel.OverallProgressPercentage, Mode=OneWay, Converter={StaticResource PercentTextConverter}}"
-                    Subtitle="Portfolio completion rate"
-                    Glyph="&#xE73E;"
-                    ShowActionIcon="False" />
-            </Grid>
+                    Title="Progress"
+                    Glyph="&#xE73E;" IconBrush="{StaticResource FlowSavingsBrush}"
+                    Value="{x:Bind ViewModel.OverallProgressPercentage, Mode=OneWay, Converter={StaticResource PercentTextConverter}}" />
+            </controls:MetricPanel>
 
             <!-- 3. Search & Filter Bar Card -->
             <Border Style="{StaticResource FluentSubtleCardStyle}" Padding="12,8">

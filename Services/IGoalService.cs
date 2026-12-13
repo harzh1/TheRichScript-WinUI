@@ -142,12 +142,7 @@ public class GoalService : IGoalService
 
     public async Task<ApiResponse<Goal>> AddFundsToGoalAsync(string id, AddGoalFundsRequest request)
     {
-        var resp = await _apiService.PostAsync<Goal>($"goals/{id}/fund", request);
-        if (!resp.Success && resp.StatusCode == 404)
-        {
-            resp = await _apiService.PutAsync<Goal>($"goals/{id}/funds", request);
-        }
-        return resp;
+        return await _apiService.PutAsync<Goal>($"goals/{id}/funds", request);
     }
 
     public async Task<ApiResponse<Goal>> AddFundsToGoalAsync(string id, double amount, string assetId)

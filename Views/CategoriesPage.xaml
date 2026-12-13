@@ -19,7 +19,7 @@
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
 
-                <TextBlock Text="Categories &amp; Budget Limits" Style="{StaticResource PageHeaderTextStyle}" FontSize="22" VerticalAlignment="Center" />
+                <TextBlock Text="Categories" Style="{StaticResource PageHeaderTextStyle}" FontSize="22" VerticalAlignment="Center" />
 
                 <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
                     <Button Style="{StaticResource SmallHeaderAccentButtonStyle}" Click="AddCategory_Click">
@@ -28,156 +28,56 @@
                             <TextBlock Text="Add Category" FontSize="12" />
                         </StackPanel>
                     </Button>
-                    <Button Style="{StaticResource SmallHeaderIconButton}" Command="{x:Bind ViewModel.LoadCategoriesCommand}" ToolTipService.ToolTip="Refresh Categories">
-                        <FontIcon Glyph="&#xE72C;" FontSize="12" />
-                    </Button>
+
                 </StackPanel>
             </Grid>
 
             <!-- Loading Indicator -->
             <ProgressBar IsIndeterminate="True" Visibility="{x:Bind ViewModel.IsLoading, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}}" />
 
-            <!-- 2. Summary KPI Metric Cards: 4 Compact Cards in 1 Row -->
-            <Grid ColumnSpacing="12">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="*" />
-                </Grid.ColumnDefinitions>
-
-                <!-- 1. Total Categories -->
-                <!-- 1. Total Categories Count -->
-                <controls:KpiCardControl
-                    Grid.Column="0"
-                    Title="Total Categories"
-                    Value="{x:Bind ViewModel.TotalCategoriesCount, Mode=OneWay}"
-                    Subtitle="Expense classification buckets"
-                    Glyph="&#xE8FD;"
-                    ShowActionIcon="False" />
-
-                <!-- 2. Budgeted Categories Count -->
-                <controls:KpiCardControl
-                    Grid.Column="1"
-                    Title="Budgeted Categories"
-                    Value="{x:Bind ViewModel.BudgetedCategoriesCount, Mode=OneWay}"
-                    Subtitle="Categories with spending caps"
-                    Glyph="&#xE809;"
-                    ShowActionIcon="False" />
-
-                <!-- 3. Total Monthly Budget Cap -->
-                <controls:KpiCardControl
-                    Grid.Column="2"
-                    Title="Total Budget Cap"
-                    Value="{x:Bind ViewModel.TotalMonthlyBudgetCap, Mode=OneWay, Converter={StaticResource CurrencyConverter}}"
-                    Subtitle="Target monthly ceiling"
-                    Glyph="&#xEAFC;"
-                    ShowActionIcon="False" />
-
-                <!-- 4. Current Month Spending in Budgeted -->
-                <controls:KpiCardControl
-                    Grid.Column="3"
-                    Title="Spent in Budgets"
-                    Value="{x:Bind ViewModel.CurrentMonthSpending, Mode=OneWay, Converter={StaticResource CurrencyConverter}}"
-                    Subtitle="Budgeted category outflows"
-                    Glyph="&#xEF42;"
-                    ShowActionIcon="False" />
-            </Grid>
-
-            <!-- 3. All Categories & Limit Settings Section using StaggeredLayout -->
             <Border Style="{StaticResource FluentCardStyle}" Padding="16,14">
-                <StackPanel Spacing="14">
-                    <Grid>
-                        <TextBlock Text="All Categories &amp; Limit Settings" Style="{StaticResource SectionHeaderTextStyle}" FontSize="15" VerticalAlignment="Center" />
-                    </Grid>
-
+                <StackPanel Spacing="12">
+                    <TextBlock Style="{StaticResource StatLabelTextStyle}">
+                        <Run Text="{x:Bind ViewModel.TotalCategoriesCount, Mode=OneWay}"/> categories · <Run Text="{x:Bind ViewModel.BudgetedCategoriesCount, Mode=OneWay}"/> with monthly limits
+                    </TextBlock>
                     <TextBlock Text="No categories yet." Foreground="{ThemeResource TextFillColorSecondaryBrush}" FontSize="12" Visibility="{x:Bind ViewModel.Categories.Count, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}, ConverterParameter=Inverse}" />
 
-                    <!-- Staggered Layout for Category Cards -->
-                    <ItemsControl ItemsSource="{x:Bind ViewModel.Categories, Mode=OneWay}">
-                        <ItemsControl.ItemsPanel>
-                            <ItemsPanelTemplate>
-                                <controls:StaggeredPanel ColumnSpacing="12" RowSpacing="12" DesiredColumnWidth="280" MaxColumns="4" />
-                            </ItemsPanelTemplate>
-                        </ItemsControl.ItemsPanel>
-                        <ItemsControl.ItemTemplate>
+                    <ItemsRepeater ItemsSource="{x:Bind ViewModel.Categories, Mode=OneWay}" VerticalCacheLength="0.5">
+                        <ItemsRepeater.ItemTemplate>
                             <DataTemplate x:DataType="models:Category">
-                                <Border Style="{StaticResource FluentSubtleCardStyle}" Padding="14,12" CornerRadius="8">
-                                    <StackPanel Spacing="10">
-                                        <!-- Top Row: Category Name + Status Tag + Edit/Delete Buttons -->
-                                        <Grid>
-                                            <Grid.ColumnDefinitions>
-                                                <ColumnDefinition Width="*" />
-                                                <ColumnDefinition Width="Auto" />
-                                            </Grid.ColumnDefinitions>
-
-                                            <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                                                <TextBlock Text="{x:Bind Name}" FontWeight="SemiBold" FontSize="13" Foreground="{ThemeResource TextFillColorPrimaryBrush}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-                                                <Border Visibility="{x:Bind HasMonthlyLimit, Converter={StaticResource BooleanToVisibilityConverter}}" Background="{ThemeResource SubtleFillColorSecondaryBrush}" CornerRadius="4" Padding="5,1" VerticalAlignment="Center">
-                                                    <TextBlock Text="{x:Bind LimitStatusText}" FontSize="8" FontWeight="Bold" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                                                </Border>
-                                            </StackPanel>
-
-                                            <!-- 3-Dots Options Menu -->
-                                            <Button Grid.Column="1"
-                                                    Padding="4"
-                                                    Background="Transparent"
-                                                    BorderThickness="0"
-                                                    CornerRadius="4"
-                                                    VerticalAlignment="Center"
-                                                    ToolTipService.ToolTip="Options">
-                                                <FontIcon Glyph="&#xE712;" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                                                <Button.Flyout>
-                                                    <MenuFlyout>
-                                                        <MenuFlyoutItem Text="Edit Category" Click="EditCategory_Click" Tag="{x:Bind}">
-                                                            <MenuFlyoutItem.Icon>
-                                                                <FontIcon Glyph="&#xE70F;" />
-                                                            </MenuFlyoutItem.Icon>
-                                                        </MenuFlyoutItem>
-                                                        <MenuFlyoutSeparator />
-                                                        <MenuFlyoutItem Text="Delete Category" Click="DeleteCategory_Click" Tag="{x:Bind}">
-                                                            <MenuFlyoutItem.Icon>
-                                                                <FontIcon Glyph="&#xE74D;" />
-                                                            </MenuFlyoutItem.Icon>
-                                                        </MenuFlyoutItem>
-                                                    </MenuFlyout>
-                                                </Button.Flyout>
-                                            </Button>
-                                        </Grid>
-
-                                        <!-- When Monthly Limit is Configured -->
-                                        <StackPanel Visibility="{x:Bind HasMonthlyLimit, Converter={StaticResource BooleanToVisibilityConverter}}" Spacing="6">
-                                            <Grid>
-                                                <TextBlock Text="Monthly Spent" FontSize="10" Foreground="{ThemeResource TextFillColorTertiaryBrush}" VerticalAlignment="Center" />
-                                                <TextBlock HorizontalAlignment="Right" FontSize="11" FontWeight="SemiBold" Foreground="{ThemeResource TextFillColorPrimaryBrush}" VerticalAlignment="Center">
-                                                    <Run Text="{x:Bind FormattedSpentVsLimit}" />
-                                                </TextBlock>
-                                            </Grid>
-
-                                            <ProgressBar Value="{x:Bind LimitPercentage}" Maximum="100" Height="4" CornerRadius="2" Foreground="{ThemeResource AccentFillColorDefaultBrush}" />
-
-                                            <TextBlock FontSize="9" Foreground="{ThemeResource TextFillColorSecondaryBrush}" HorizontalAlignment="Right">
-                                                <Run Text="{x:Bind LimitPercentage, Converter={StaticResource PercentTextConverter}}" /><Run Text=" used" />
-                                            </TextBlock>
-                                        </StackPanel>
-
-                                        <!-- When No Monthly Limit is Set -->
-                                        <StackPanel Visibility="{x:Bind HasMonthlyLimit, Converter={StaticResource BooleanToVisibilityConverter}, ConverterParameter=Inverse}" Spacing="2" Margin="0,2">
-                                            <TextBlock Text="No Monthly Limit" FontSize="11" Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
-                                        </StackPanel>
-
-                                        <!-- Yearly Limit if present -->
-                                        <Border Visibility="{x:Bind YearlyLimit, Converter={StaticResource NullToVisibilityConverter}}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="0,1,0,0" Padding="0,6,0,0">
-                                            <Grid>
-                                                <TextBlock Text="Yearly Cap" FontSize="10" Foreground="{ThemeResource TextFillColorTertiaryBrush}" VerticalAlignment="Center" />
-                                                <TextBlock Text="{x:Bind YearlyLimit, Converter={StaticResource CurrencyConverter}}" FontSize="11" FontWeight="SemiBold" HorizontalAlignment="Right" Foreground="{ThemeResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" />
-                                            </Grid>
-                                        </Border>
-                                    </StackPanel>
-                                </Border>
+                                <Grid Padding="0,10" ColumnSpacing="12" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="0,0,0,1">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="1.5*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="{x:Bind Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                                    <TextBlock Grid.Column="1" Text="{x:Bind FormattedLimits}" TextWrapping="Wrap" FontSize="12"
+                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}" VerticalAlignment="Center"/>
+                                    <Button Grid.Column="2" Padding="10,4" FontSize="12" Content="Edit" Click="EditCategory_Click" Tag="{x:Bind}"/>
+                                    <Button Grid.Column="3"
+                                            Padding="4"
+                                            Background="Transparent"
+                                            BorderThickness="0"
+                                            CornerRadius="4"
+                                            VerticalAlignment="Center"
+                                            ToolTipService.ToolTip="Options">
+                                        <FontIcon Glyph="&#xE712;" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                        <Button.Flyout>
+                                            <MenuFlyout>
+                                                <MenuFlyoutItem Text="Delete Category" Click="DeleteCategory_Click" Tag="{x:Bind}">
+                                                    <MenuFlyoutItem.Icon>
+                                                        <FontIcon Glyph="&#xE74D;" />
+                                                    </MenuFlyoutItem.Icon>
+                                                </MenuFlyoutItem>
+                                            </MenuFlyout>
+                                        </Button.Flyout>
+                                    </Button>
+                                </Grid>
                             </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
+                        </ItemsRepeater.ItemTemplate>
+                    </ItemsRepeater>
                 </StackPanel>
             </Border>
 

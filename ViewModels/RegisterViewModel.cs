@@ -11,7 +11,6 @@ public partial class RegisterViewModel : ObservableObject
 {
     private readonly IAuthService _authService;
     private readonly INavigationService _navigationService;
-    private readonly IDataCacheService _dataCacheService;
 
     [ObservableProperty]
     private string firstName = string.Empty;
@@ -31,6 +30,20 @@ public partial class RegisterViewModel : ObservableObject
     [ObservableProperty]
     private CurrencyInfo? selectedCurrency;
 
+    [ObservableProperty]
+    private bool catalogUnavailable = !CountryCurrencyData.IsReady;
+
+    [RelayCommand]
+    private async Task RetryCatalogAsync()
+    {
+        CatalogUnavailable = !await CountryCurrencyData.LoadAsync(
+            App.GetService<IApiService>(), App.GetService<ISettingsService>().Settings);
+        OnPropertyChanged(nameof(AvailableCountries));
+        OnPropertyChanged(nameof(AvailableCurrencies));
+        SelectedCountry = CountryCurrencyData.FindCountry("IN") ?? AvailableCountries.FirstOrDefault();
+        ErrorMessage = CatalogUnavailable ? "Country and currency choices are unavailable. Check your connection and retry." : null;
+    }
+
     public IReadOnlyList<CountryInfo> AvailableCountries => CountryCurrencyData.AllCountries;
     public IReadOnlyList<CurrencyInfo> AvailableCurrencies => CountryCurrencyData.AllCurrencies;
 
@@ -42,16 +55,12 @@ public partial class RegisterViewModel : ObservableObject
 
     public RegisterViewModel(
         IAuthService authService,
-        INavigationService navigationService,
-        IDataCacheService dataCacheService)
+        INavigationService navigationService)
     {
         _authService = authService;
         _navigationService = navigationService;
-        _dataCacheService = dataCacheService;
 
-        // Default to India / INR
-        SelectedCountry = CountryCurrencyData.FindCountry("IN") ?? CountryCurrencyData.AllCountries.FirstOrDefault();
-        SelectedCurrency = CountryCurrencyData.FindCurrency("INR") ?? CountryCurrencyData.AllCurrencies.FirstOrDefault();
+        SelectedCountry = CountryCurrencyData.FindCountry("IN") ?? AvailableCountries.FirstOrDefault();
     }
 
     partial void OnSelectedCountryChanged(CountryInfo? value)
@@ -70,6 +79,11 @@ public partial class RegisterViewModel : ObservableObject
     private async Task RegisterAsync()
     {
         ErrorMessage = null;
+        if (SelectedCountry == null || SelectedCurrency == null)
+        {
+            ErrorMessage = "Select a country and currency before registering.";
+            return;
+        }
 
         if (string.IsNullOrWhiteSpace(FirstName))
         {
@@ -99,14 +113,13 @@ public partial class RegisterViewModel : ObservableObject
                 LastName = string.IsNullOrWhiteSpace(LastName) ? null : LastName.Trim(),
                 Email = Email.Trim(),
                 Password = Password,
-                Country = SelectedCountry?.Code ?? "IN",
-                Currency = SelectedCurrency?.Code ?? "INR"
+                Country = SelectedCountry.Code,
+                Currency = SelectedCurrency.Code
             };
 
             var response = await _authService.RegisterAsync(req);
             if (response.Success)
             {
-                await _dataCacheService.WarmUpAllDataAsync();
                 _navigationService.NavigateRoot(typeof(Views.ShellPage));
             }
             else

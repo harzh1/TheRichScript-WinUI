@@ -26,8 +26,6 @@ public enum DataCacheType
 
 public interface IDataCacheService
 {
-    bool IsWarmedUp { get; }
-
     // Direct synchronous accessors to current in-memory cache
     List<Asset>? CachedAssets { get; }
     List<string>? CachedAssetTypes { get; }
@@ -51,7 +49,6 @@ public interface IDataCacheService
     Task<AnalyticsSummary?> GetAnalyticsSummaryAsync(bool forceRefresh = false);
 
     // Warm-up & Cache Control
-    Task WarmUpAllDataAsync(IProgress<string>? progress = null);
     Task RevalidateAsync(DataCacheType cacheTypes = DataCacheType.All, bool force = false);
     void Invalidate(DataCacheType cacheTypes);
     void ClearAll();
@@ -72,6 +69,7 @@ public class DataCacheService : IDataCacheService
     private readonly IAnalyticsService _analyticsService;
 
     private readonly SemaphoreSlim _lock = new(1, 1);
+    private int _sessionVersion;
 
     // In-memory cache storage
     public List<Asset>? CachedAssets { get; private set; }
@@ -83,8 +81,6 @@ public class DataCacheService : IDataCacheService
     public List<Debt>? CachedDebts { get; private set; }
     public List<PlannedExpense>? CachedPlans { get; private set; }
     public AnalyticsSummary? CachedAnalytics { get; private set; }
-
-    public bool IsWarmedUp { get; private set; }
 
     // Cache timestamps for SWR
     private DateTime _lastAssetsFetch = DateTime.MinValue;
@@ -121,53 +117,6 @@ public class DataCacheService : IDataCacheService
         _analyticsService = analyticsService;
     }
 
-    public async Task WarmUpAllDataAsync(IProgress<string>? progress = null)
-    {
-        progress?.Report("Loading your financial workspace...");
-
-        try
-        {
-            var assetsTask = _assetService.GetAssetsAsync();
-            var assetTypesTask = _assetService.GetAssetTypesAsync();
-            var txTask = _transactionService.GetTransactionsAsync(limit: 200);
-            var catsTask = _categoryService.GetCategoriesAsync();
-            var sourcesTask = _incomeSourceService.GetIncomeSourcesAsync();
-            var goalsTask = _goalService.GetGoalsAsync();
-            var debtsTask = _debtService.GetDebtsAsync();
-            var plansTask = _planService.GetPlansAsync();
-            var analyticsTask = _analyticsService.GetAnalyticsSummaryAsync();
-
-            await Task.WhenAll(
-                assetsTask,
-                assetTypesTask,
-                txTask,
-                catsTask,
-                sourcesTask,
-                goalsTask,
-                debtsTask,
-                plansTask,
-                analyticsTask);
-
-            if (assetsTask.Result.Success) { CachedAssets = assetsTask.Result.Data ?? new(); _lastAssetsFetch = DateTime.UtcNow; }
-            if (assetTypesTask.Result.Success) { CachedAssetTypes = assetTypesTask.Result.Data ?? new(); _lastAssetTypesFetch = DateTime.UtcNow; }
-            if (txTask.Result.Success) { CachedTransactions = txTask.Result.Data ?? new(); _lastTransactionsFetch = DateTime.UtcNow; }
-            if (catsTask.Result.Success) { CachedCategories = catsTask.Result.Data ?? new(); _lastCategoriesFetch = DateTime.UtcNow; }
-            if (sourcesTask.Result.Success) { CachedIncomeSources = sourcesTask.Result.Data ?? new(); _lastIncomeSourcesFetch = DateTime.UtcNow; }
-            if (goalsTask.Result.Success) { CachedGoals = goalsTask.Result.Data ?? new(); _lastGoalsFetch = DateTime.UtcNow; }
-            if (debtsTask.Result.Success) { CachedDebts = debtsTask.Result.Data ?? new(); _lastDebtsFetch = DateTime.UtcNow; }
-            if (plansTask.Result.Success) { CachedPlans = plansTask.Result.Data ?? new(); _lastPlansFetch = DateTime.UtcNow; }
-            if (analyticsTask.Result.Success) { CachedAnalytics = analyticsTask.Result.Data; _lastAnalyticsFetch = DateTime.UtcNow; }
-
-            IsWarmedUp = true;
-            DataUpdated?.Invoke(DataCacheType.All);
-        }
-        catch (Exception ex)
-        {
-            System.Diagnostics.Debug.WriteLine($"[DataCacheService] Warm-up error: {ex.Message}");
-            IsWarmedUp = true; // Mark as warmed up so views can proceed with fallback
-        }
-    }
-
     public async Task<List<Asset>> GetAssetsAsync(bool forceRefresh = false)
     {
         if (!forceRefresh && CachedAssets != null && DateTime.UtcNow - _lastAssetsFetch < StaleThreshold)
@@ -178,14 +127,15 @@ public class DataCacheService : IDataCacheService
         if (CachedAssets != null && !forceRefresh)
         {
             // Return stale immediately, revalidate in background
-            _ = Task.Run(() => RevalidateAsync(DataCacheType.Assets, force: true));
+            _ = RevalidateAsync(DataCacheType.Assets);
             return CachedAssets;
         }
 
         try
         {
+            var sessionVersion = _sessionVersion;
             var res = await _assetService.GetAssetsAsync();
-            if (res.Success && res.Data != null)
+            if (sessionVersion == _sessionVersion && res.Success && res.Data != null)
             {
                 CachedAssets = res.Data;
                 _lastAssetsFetch = DateTime.UtcNow;
@@ -206,14 +156,15 @@ public class DataCacheService : IDataCacheService
 
         if (CachedAssetTypes != null && !forceRefresh)
         {
-            _ = Task.Run(() => RevalidateAsync(DataCacheType.AssetTypes, force: true));
+            _ = RevalidateAsync(DataCacheType.AssetTypes);
             return CachedAssetTypes;
         }
 
         try
         {
+            var sessionVersion = _sessionVersion;
             var res = await _assetService.GetAssetTypesAsync();
-            if (res.Success && res.Data != null)
+            if (sessionVersion == _sessionVersion && res.Success && res.Data != null)
             {
                 CachedAssetTypes = res.Data;
                 _lastAssetTypesFetch = DateTime.UtcNow;
@@ -234,14 +185,15 @@ public class DataCacheService : IDataCacheService
 
         if (CachedTransactions != null && !forceRefresh)
         {
-            _ = Task.Run(() => RevalidateAsync(DataCacheType.Transactions, force: true));
+            _ = RevalidateAsync(DataCacheType.Transactions);
             return CachedTransactions;
         }
 
         try
         {
+            var sessionVersion = _sessionVersion;
             var res = await _transactionService.GetTransactionsAsync(limit: limit);
-            if (res.Success && res.Data != null)
+            if (sessionVersion == _sessionVersion && res.Success && res.Data != null)
             {
                 CachedTransactions = res.Data;
                 _lastTransactionsFetch = DateTime.UtcNow;
@@ -262,14 +214,15 @@ public class DataCacheService : IDataCacheService
 
         if (CachedCategories != null && !forceRefresh)
         {
-            _ = Task.Run(() => RevalidateAsync(DataCacheType.Categories, force: true));
+            _ = RevalidateAsync(DataCacheType.Categories);
             return CachedCategories;
         }
 
         try
         {
+            var sessionVersion = _sessionVersion;
             var res = await _categoryService.GetCategoriesAsync();
-            if (res.Success && res.Data != null)
+            if (sessionVersion == _sessionVersion && res.Success && res.Data != null)
             {
                 CachedCategories = res.Data;
                 _lastCategoriesFetch = DateTime.UtcNow;
@@ -290,14 +243,15 @@ public class DataCacheService : IDataCacheService
 
         if (CachedIncomeSources != null && !forceRefresh)
         {
-            _ = Task.Run(() => RevalidateAsync(DataCacheType.IncomeSources, force: true));
+            _ = RevalidateAsync(DataCacheType.IncomeSources);
             return CachedIncomeSources;
         }
 
         try
         {
+            var sessionVersion = _sessionVersion;
             var res = await _incomeSourceService.GetIncomeSourcesAsync();
-            if (res.Success && res.Data != null)
+            if (sessionVersion == _sessionVersion && res.Success && res.Data != null)
             {
                 CachedIncomeSources = res.Data;
                 _lastIncomeSourcesFetch = DateTime.UtcNow;
@@ -318,14 +272,15 @@ public class DataCacheService : IDataCacheService
 
         if (CachedGoals != null && !forceRefresh)
         {
-            _ = Task.Run(() => RevalidateAsync(DataCacheType.Goals, force: true));
+            _ = RevalidateAsync(DataCacheType.Goals);
             return CachedGoals;
         }
 
         try
         {
+            var sessionVersion = _sessionVersion;
             var res = await _goalService.GetGoalsAsync();
-            if (res.Success && res.Data != null)
+            if (sessionVersion == _sessionVersion && res.Success && res.Data != null)
             {
                 CachedGoals = res.Data;
                 _lastGoalsFetch = DateTime.UtcNow;
@@ -346,14 +301,15 @@ public class DataCacheService : IDataCacheService
 
         if (CachedDebts != null && !forceRefresh)
         {
-            _ = Task.Run(() => RevalidateAsync(DataCacheType.Debts, force: true));
+            _ = RevalidateAsync(DataCacheType.Debts);
             return CachedDebts;
         }
 
         try
         {
+            var sessionVersion = _sessionVersion;
             var res = await _debtService.GetDebtsAsync();
-            if (res.Success && res.Data != null)
+            if (sessionVersion == _sessionVersion && res.Success && res.Data != null)
             {
                 CachedDebts = res.Data;
                 _lastDebtsFetch = DateTime.UtcNow;
@@ -374,14 +330,15 @@ public class DataCacheService : IDataCacheService
 
         if (CachedPlans != null && !forceRefresh)
         {
-            _ = Task.Run(() => RevalidateAsync(DataCacheType.Plans, force: true));
+            _ = RevalidateAsync(DataCacheType.Plans);
             return CachedPlans;
         }
 
         try
         {
+            var sessionVersion = _sessionVersion;
             var res = await _planService.GetPlansAsync();
-            if (res.Success && res.Data != null)
+            if (sessionVersion == _sessionVersion && res.Success && res.Data != null)
             {
                 CachedPlans = res.Data;
                 _lastPlansFetch = DateTime.UtcNow;
@@ -402,14 +359,15 @@ public class DataCacheService : IDataCacheService
 
         if (CachedAnalytics != null && !forceRefresh)
         {
-            _ = Task.Run(() => RevalidateAsync(DataCacheType.Analytics, force: true));
+            _ = RevalidateAsync(DataCacheType.Analytics);
             return CachedAnalytics;
         }
 
         try
         {
+            var sessionVersion = _sessionVersion;
             var res = await _analyticsService.GetAnalyticsSummaryAsync();
-            if (res.Success && res.Data != null)
+            if (sessionVersion == _sessionVersion && res.Success && res.Data != null)
             {
                 CachedAnalytics = res.Data;
                 _lastAnalyticsFetch = DateTime.UtcNow;
@@ -423,132 +381,122 @@ public class DataCacheService : IDataCacheService
 
     public async Task RevalidateAsync(DataCacheType cacheTypes = DataCacheType.All, bool force = false)
     {
+        var sessionVersion = _sessionVersion;
+        await _lock.WaitAsync();
         try
         {
-            var tasks = new List<Task>();
-            var updatedTypes = DataCacheType.None;
+            if (sessionVersion != _sessionVersion) return;
+            var tasks = new List<Task<DataCacheType>>();
+
+            async Task<DataCacheType> RefreshAsync<T>(Task<T> request, DataCacheType type, Func<T, bool> apply)
+            {
+                var response = await request;
+                return sessionVersion == _sessionVersion && apply(response) ? type : DataCacheType.None;
+            }
 
             if (cacheTypes.HasFlag(DataCacheType.Assets) && (force || DateTime.UtcNow - _lastAssetsFetch >= StaleThreshold))
             {
-                tasks.Add(_assetService.GetAssetsAsync().ContinueWith(t =>
+                tasks.Add(RefreshAsync(_assetService.GetAssetsAsync(), DataCacheType.Assets, response =>
                 {
-                    if (t.Result.Success && t.Result.Data != null)
-                    {
-                        CachedAssets = t.Result.Data;
-                        _lastAssetsFetch = DateTime.UtcNow;
-                        updatedTypes |= DataCacheType.Assets;
-                    }
+                    if (!(response.Success && response.Data != null)) return false;
+                    CachedAssets = response.Data;
+                    _lastAssetsFetch = DateTime.UtcNow;
+                    return true;
                 }));
             }
 
             if (cacheTypes.HasFlag(DataCacheType.AssetTypes) && (force || DateTime.UtcNow - _lastAssetTypesFetch >= StaleThreshold))
             {
-                tasks.Add(_assetService.GetAssetTypesAsync().ContinueWith(t =>
+                tasks.Add(RefreshAsync(_assetService.GetAssetTypesAsync(), DataCacheType.AssetTypes, response =>
                 {
-                    if (t.Result.Success && t.Result.Data != null)
-                    {
-                        CachedAssetTypes = t.Result.Data;
-                        _lastAssetTypesFetch = DateTime.UtcNow;
-                        updatedTypes |= DataCacheType.AssetTypes;
-                    }
+                    if (!(response.Success && response.Data != null)) return false;
+                    CachedAssetTypes = response.Data;
+                    _lastAssetTypesFetch = DateTime.UtcNow;
+                    return true;
                 }));
             }
 
             if (cacheTypes.HasFlag(DataCacheType.Transactions) && (force || DateTime.UtcNow - _lastTransactionsFetch >= StaleThreshold))
             {
-                tasks.Add(_transactionService.GetTransactionsAsync(limit: 200).ContinueWith(t =>
+                tasks.Add(RefreshAsync(_transactionService.GetTransactionsAsync(limit: 6), DataCacheType.Transactions, response =>
                 {
-                    if (t.Result.Success && t.Result.Data != null)
-                    {
-                        CachedTransactions = t.Result.Data;
-                        _lastTransactionsFetch = DateTime.UtcNow;
-                        updatedTypes |= DataCacheType.Transactions;
-                    }
+                    if (!(response.Success && response.Data != null)) return false;
+                    CachedTransactions = response.Data;
+                    _lastTransactionsFetch = DateTime.UtcNow;
+                    return true;
                 }));
             }
 
             if (cacheTypes.HasFlag(DataCacheType.Categories) && (force || DateTime.UtcNow - _lastCategoriesFetch >= StaleThreshold))
             {
-                tasks.Add(_categoryService.GetCategoriesAsync().ContinueWith(t =>
+                tasks.Add(RefreshAsync(_categoryService.GetCategoriesAsync(), DataCacheType.Categories, response =>
                 {
-                    if (t.Result.Success && t.Result.Data != null)
-                    {
-                        CachedCategories = t.Result.Data;
-                        _lastCategoriesFetch = DateTime.UtcNow;
-                        updatedTypes |= DataCacheType.Categories;
-                    }
+                    if (!(response.Success && response.Data != null)) return false;
+                    CachedCategories = response.Data;
+                    _lastCategoriesFetch = DateTime.UtcNow;
+                    return true;
                 }));
             }
 
             if (cacheTypes.HasFlag(DataCacheType.IncomeSources) && (force || DateTime.UtcNow - _lastIncomeSourcesFetch >= StaleThreshold))
             {
-                tasks.Add(_incomeSourceService.GetIncomeSourcesAsync().ContinueWith(t =>
+                tasks.Add(RefreshAsync(_incomeSourceService.GetIncomeSourcesAsync(), DataCacheType.IncomeSources, response =>
                 {
-                    if (t.Result.Success && t.Result.Data != null)
-                    {
-                        CachedIncomeSources = t.Result.Data;
-                        _lastIncomeSourcesFetch = DateTime.UtcNow;
-                        updatedTypes |= DataCacheType.IncomeSources;
-                    }
+                    if (!(response.Success && response.Data != null)) return false;
+                    CachedIncomeSources = response.Data;
+                    _lastIncomeSourcesFetch = DateTime.UtcNow;
+                    return true;
                 }));
             }
 
             if (cacheTypes.HasFlag(DataCacheType.Goals) && (force || DateTime.UtcNow - _lastGoalsFetch >= StaleThreshold))
             {
-                tasks.Add(_goalService.GetGoalsAsync().ContinueWith(t =>
+                tasks.Add(RefreshAsync(_goalService.GetGoalsAsync(), DataCacheType.Goals, response =>
                 {
-                    if (t.Result.Success && t.Result.Data != null)
-                    {
-                        CachedGoals = t.Result.Data;
-                        _lastGoalsFetch = DateTime.UtcNow;
-                        updatedTypes |= DataCacheType.Goals;
-                    }
+                    if (!(response.Success && response.Data != null)) return false;
+                    CachedGoals = response.Data;
+                    _lastGoalsFetch = DateTime.UtcNow;
+                    return true;
                 }));
             }
 
             if (cacheTypes.HasFlag(DataCacheType.Debts) && (force || DateTime.UtcNow - _lastDebtsFetch >= StaleThreshold))
             {
-                tasks.Add(_debtService.GetDebtsAsync().ContinueWith(t =>
+                tasks.Add(RefreshAsync(_debtService.GetDebtsAsync(), DataCacheType.Debts, response =>
                 {
-                    if (t.Result.Success && t.Result.Data != null)
-                    {
-                        CachedDebts = t.Result.Data;
-                        _lastDebtsFetch = DateTime.UtcNow;
-                        updatedTypes |= DataCacheType.Debts;
-                    }
+                    if (!(response.Success && response.Data != null)) return false;
+                    CachedDebts = response.Data;
+                    _lastDebtsFetch = DateTime.UtcNow;
+                    return true;
                 }));
             }
 
             if (cacheTypes.HasFlag(DataCacheType.Plans) && (force || DateTime.UtcNow - _lastPlansFetch >= StaleThreshold))
             {
-                tasks.Add(_planService.GetPlansAsync().ContinueWith(t =>
+                tasks.Add(RefreshAsync(_planService.GetPlansAsync(), DataCacheType.Plans, response =>
                 {
-                    if (t.Result.Success && t.Result.Data != null)
-                    {
-                        CachedPlans = t.Result.Data;
-                        _lastPlansFetch = DateTime.UtcNow;
-                        updatedTypes |= DataCacheType.Plans;
-                    }
+                    if (!(response.Success && response.Data != null)) return false;
+                    CachedPlans = response.Data;
+                    _lastPlansFetch = DateTime.UtcNow;
+                    return true;
                 }));
             }
 
             if (cacheTypes.HasFlag(DataCacheType.Analytics) && (force || DateTime.UtcNow - _lastAnalyticsFetch >= StaleThreshold))
             {
-                tasks.Add(_analyticsService.GetAnalyticsSummaryAsync().ContinueWith(t =>
+                tasks.Add(RefreshAsync(_analyticsService.GetAnalyticsSummaryAsync(), DataCacheType.Analytics, response =>
                 {
-                    if (t.Result.Success && t.Result.Data != null)
-                    {
-                        CachedAnalytics = t.Result.Data;
-                        _lastAnalyticsFetch = DateTime.UtcNow;
-                        updatedTypes |= DataCacheType.Analytics;
-                    }
+                    if (!(response.Success && response.Data != null)) return false;
+                    CachedAnalytics = response.Data;
+                    _lastAnalyticsFetch = DateTime.UtcNow;
+                    return true;
                 }));
             }
 
             if (tasks.Count > 0)
             {
-                await Task.WhenAll(tasks);
-                if (updatedTypes != DataCacheType.None)
+                var updatedTypes = (await Task.WhenAll(tasks)).Aggregate(DataCacheType.None, (all, type) => all | type);
+                if (sessionVersion == _sessionVersion && updatedTypes != DataCacheType.None)
                 {
                     DataUpdated?.Invoke(updatedTypes);
                 }
@@ -557,6 +505,10 @@ public class DataCacheService : IDataCacheService
         catch (Exception ex)
         {
             System.Diagnostics.Debug.WriteLine($"[DataCacheService] Revalidate error: {ex.Message}");
+        }
+        finally
+        {
+            _lock.Release();
         }
     }
 
@@ -574,11 +526,12 @@ public class DataCacheService : IDataCacheService
         if (cacheTypes.HasFlag(DataCacheType.Contacts)) { /* invalidate contacts */ }
 
         // Trigger asynchronous background revalidation for invalidated caches
-        _ = Task.Run(() => RevalidateAsync(cacheTypes, force: true));
+        _ = RevalidateAsync(cacheTypes);
     }
 
     public void ClearAll()
     {
+        _sessionVersion++;
         CachedAssets = null;
         CachedAssetTypes = null;
         CachedTransactions = null;
@@ -588,7 +541,6 @@ public class DataCacheService : IDataCacheService
         CachedDebts = null;
         CachedPlans = null;
         CachedAnalytics = null;
-        IsWarmedUp = false;
 
         _lastAssetsFetch = DateTime.MinValue;
         _lastAssetTypesFetch = DateTime.MinValue;

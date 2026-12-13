@@ -40,12 +40,7 @@ public class DebtService : IDebtService
 
     public async Task<ApiResponse<Debt>> SettleDebtAsync(string id, SettleDebtRequest request)
     {
-        var resp = await _apiService.PutAsync<Debt>($"debts/{id}/settle", request);
-        if (!resp.Success && resp.StatusCode == 404)
-        {
-            resp = await _apiService.PostAsync<Debt>($"debts/{id}/settle", request);
-        }
-        return resp;
+        return await _apiService.PutAsync<Debt>($"debts/{id}/settle", request);
     }
 
     public async Task<ApiResponse<Debt>> SettleDebtAsync(string id, double amount, string assetId)

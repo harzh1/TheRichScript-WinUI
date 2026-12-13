@@ -8,6 +8,23 @@
     xmlns:controls="using:CommunityToolkit.WinUI.Controls"
     mc:Ignorable="d">
 
+    <Page.Resources>
+                <StaticResource x:Key="ToggleButtonBackgroundChecked" ResourceKey="CardBackgroundFillColorDefaultBrush" />
+                <StaticResource x:Key="ToggleButtonBackgroundCheckedPointerOver" ResourceKey="CardBackgroundFillColorSecondaryBrush" />
+                <StaticResource x:Key="ToggleButtonBackgroundCheckedPressed" ResourceKey="CardBackgroundFillColorDefaultBrush" />
+                <StaticResource x:Key="ToggleButtonForegroundChecked" ResourceKey="TextFillColorPrimaryBrush" />
+                <StaticResource x:Key="ToggleButtonForegroundCheckedPointerOver" ResourceKey="TextFillColorPrimaryBrush" />
+                <StaticResource x:Key="ToggleButtonForegroundCheckedPressed" ResourceKey="TextFillColorPrimaryBrush" />
+                <StaticResource x:Key="ToggleButtonBorderBrushChecked" ResourceKey="CardStrokeColorDefaultBrush" />
+                <StaticResource x:Key="ToggleButtonBorderBrushCheckedPointerOver" ResourceKey="CardStrokeColorDefaultBrush" />
+                <StaticResource x:Key="ToggleButtonBorderBrushCheckedPressed" ResourceKey="CardStrokeColorDefaultBrush" />
+        <Style x:Key="SettingsHeaderToggleStyle" TargetType="ToggleButton" BasedOn="{StaticResource DefaultToggleButtonStyle}">
+            <Setter Property="Background" Value="{ThemeResource CardBackgroundFillColorDefaultBrush}" />
+            <Setter Property="BorderBrush" Value="{ThemeResource CardStrokeColorDefaultBrush}" />
+            <Setter Property="Foreground" Value="{ThemeResource TextFillColorPrimaryBrush}" />
+        </Style>
+    </Page.Resources>
+
     <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="24,20,24,24">
         <StackPanel Spacing="4" MaxWidth="1400">
 
@@ -15,7 +32,7 @@
             <TextBlock Text="Settings" Style="{StaticResource PageHeaderTextStyle}" FontSize="26" FontWeight="SemiBold" Margin="0,0,0,16" />
 
             <!-- User Profile Hero Strip (Borderless Windows 11 Settings Header Pattern) -->
-            <Grid ColumnSpacing="24" Margin="0,0,0,20">
+            <Grid ColumnSpacing="16" Margin="0,0,0,12">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="Auto" />
@@ -100,55 +117,74 @@
                 </Button>
             </Grid>
 
-            <!-- Personal Details Expander -->
-            <controls:SettingsExpander
-                Header="Personal Details"
-                Description="Display name, country code, and currency"
-                IsExpanded="False">
-                <controls:SettingsExpander.HeaderIcon>
-                    <FontIcon Glyph="&#xE77B;" />
-                </controls:SettingsExpander.HeaderIcon>
+            <ToggleButton x:Name="PersonalDetailsToggle"
+                          Style="{StaticResource SettingsHeaderToggleStyle}"
+                          HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                          Padding="16,12"
+                          AutomationProperties.Name="Personal Details"
+                          AutomationProperties.HelpText="Name, country and currency">
+                <Grid ColumnSpacing="12">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <FontIcon Glyph="&#xE77B;" FontSize="16" />
+                    <StackPanel Grid.Column="1" Spacing="2">
+                        <TextBlock Text="Personal Details" FontWeight="SemiBold" />
+                        <TextBlock Text="Name, country and currency" FontSize="12" TextWrapping="Wrap"
+                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                    </StackPanel>
+                    <FontIcon Grid.Column="2" Glyph="&#xE70D;" FontSize="12"
+                              Visibility="{x:Bind PersonalDetailsToggle.IsChecked, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}, ConverterParameter=Inverse}" />
+                    <FontIcon Grid.Column="2" Glyph="&#xE70E;" FontSize="12"
+                              Visibility="{x:Bind PersonalDetailsToggle.IsChecked, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                </Grid>
+            </ToggleButton>
+            <StackPanel x:Name="PersonalDetailsPanel" Spacing="4" Margin="12,0,0,4"
+                        Visibility="{x:Bind PersonalDetailsToggle.IsChecked, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}}">
+                <controls:SettingsCard Header="Full name">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <TextBox Text="{x:Bind ViewModel.FirstName, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" PlaceholderText="First name" Width="150" />
+                        <TextBox Text="{x:Bind ViewModel.LastName, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" PlaceholderText="Last name" Width="150" />
+                    </StackPanel>
+                </controls:SettingsCard>
 
-                <controls:SettingsExpander.Items>
-                    <controls:SettingsCard Header="Full Name" Description="First and last name">
+                <controls:SettingsCard Header="Country and currency choices"
+                    Visibility="{x:Bind ViewModel.CatalogUnavailable, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}}">
+                    <Button Content="Retry loading" Command="{x:Bind ViewModel.RetryCatalogCommand}" />
+                </controls:SettingsCard>
+                <controls:SettingsCard Header="Country">
+                    <ComboBox
+                        Width="260"
+                        ItemsSource="{x:Bind ViewModel.AllCountries, Mode=OneWay}"
+                        DisplayMemberPath="DisplayName"
+                        SelectedValuePath="Code"
+                        SelectedValue="{x:Bind ViewModel.Country, Mode=TwoWay}" />
+                </controls:SettingsCard>
+
+                <controls:SettingsCard Header="Preferred Currency">
+                    <ComboBox
+                        Width="260"
+                        ItemsSource="{x:Bind ViewModel.AllCurrencies, Mode=OneWay}"
+                        DisplayMemberPath="DisplayName"
+                        SelectedValuePath="Code"
+                        SelectedValue="{x:Bind ViewModel.Currency, Mode=TwoWay}" />
+                </controls:SettingsCard>
+
+                <Grid HorizontalAlignment="Right" Margin="0,4">
+                    <Button
+                        Style="{StaticResource AccentButtonStyle}"
+                        Command="{x:Bind ViewModel.SaveProfileCommand}"
+                        IsEnabled="{x:Bind ViewModel.IsSavingProfile, Mode=OneWay, Converter={StaticResource InverseBooleanConverter}}"
+                        Padding="16,6">
                         <StackPanel Orientation="Horizontal" Spacing="8">
-                            <TextBox Text="{x:Bind ViewModel.FirstName, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" PlaceholderText="First name" Width="150" />
-                            <TextBox Text="{x:Bind ViewModel.LastName, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" PlaceholderText="Last name" Width="150" />
+                            <ProgressRing Width="14" Height="14" IsActive="{x:Bind ViewModel.IsSavingProfile, Mode=OneWay}" Visibility="{x:Bind ViewModel.IsSavingProfile, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                            <TextBlock Text="Save Changes" />
                         </StackPanel>
-                    </controls:SettingsCard>
-
-                    <controls:SettingsCard Header="Country" Description="Regional location (ISO 3166-1 alpha-2)">
-                        <ComboBox
-                            Width="260"
-                            ItemsSource="{x:Bind ViewModel.AllCountries}"
-                            DisplayMemberPath="DisplayName"
-                            SelectedValuePath="Code"
-                            SelectedValue="{x:Bind ViewModel.Country, Mode=TwoWay}" />
-                    </controls:SettingsCard>
-
-                    <controls:SettingsCard Header="Preferred Currency" Description="Default financial display currency (ISO 4217)">
-                        <ComboBox
-                            Width="260"
-                            ItemsSource="{x:Bind ViewModel.AllCurrencies}"
-                            DisplayMemberPath="DisplayName"
-                            SelectedValuePath="Code"
-                            SelectedValue="{x:Bind ViewModel.Currency, Mode=TwoWay}" />
-                    </controls:SettingsCard>
-
-                    <controls:SettingsCard Header="Save Changes" Description="Apply personal profile updates">
-                        <Button
-                            Style="{StaticResource AccentButtonStyle}"
-                            Command="{x:Bind ViewModel.SaveProfileCommand}"
-                            IsEnabled="{x:Bind ViewModel.IsSavingProfile, Mode=OneWay, Converter={StaticResource InverseBooleanConverter}}"
-                            Padding="16,6">
-                            <StackPanel Orientation="Horizontal" Spacing="8">
-                                <ProgressRing Width="14" Height="14" IsActive="{x:Bind ViewModel.IsSavingProfile, Mode=OneWay}" Visibility="{x:Bind ViewModel.IsSavingProfile, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}}" />
-                                <TextBlock Text="Save Changes" />
-                            </StackPanel>
-                        </Button>
-                    </controls:SettingsCard>
-                </controls:SettingsExpander.Items>
-            </controls:SettingsExpander>
+                    </Button>
+                </Grid>
+            </StackPanel>
 
             <!-- Appearance SettingsCard -->
             <controls:SettingsCard
@@ -164,106 +200,115 @@
                     SelectionChanged="ThemeComboBox_SelectionChanged" />
             </controls:SettingsCard>
 
-            <!-- Security & Password Expander -->
-            <controls:SettingsExpander
-                Header="Security &amp; Password"
-                Description="Account password and authentication"
-                IsExpanded="False">
-                <controls:SettingsExpander.HeaderIcon>
-                    <FontIcon Glyph="&#xE72E;" />
-                </controls:SettingsExpander.HeaderIcon>
-
-                <controls:SettingsExpander.Items>
-                    <controls:SettingsCard Header="Current Password" Description="Enter your current password">
-                        <PasswordBox x:Name="CurrentPasswordBox" PlaceholderText="Current password" PasswordRevealMode="Peek" PasswordChanged="CurrentPasswordBox_PasswordChanged" Width="260" />
-                    </controls:SettingsCard>
-
-                    <controls:SettingsCard Header="New Password" Description="Minimum 6 characters">
-                        <PasswordBox x:Name="NewPasswordBox" PlaceholderText="New password" PasswordRevealMode="Peek" PasswordChanged="NewPasswordBox_PasswordChanged" Width="260" />
-                    </controls:SettingsCard>
-
-                    <controls:SettingsCard Header="Confirm New Password" Description="Re-enter new password to verify">
-                        <PasswordBox x:Name="ConfirmPasswordBox" PlaceholderText="Confirm password" PasswordRevealMode="Peek" PasswordChanged="ConfirmPasswordBox_PasswordChanged" Width="260" />
-                    </controls:SettingsCard>
-
-                    <controls:SettingsCard Header="Update Password" Description="Apply your new credentials">
-                        <Button
-                            Command="{x:Bind ViewModel.ChangePasswordCommand}"
-                            IsEnabled="{x:Bind ViewModel.IsUpdatingPassword, Mode=OneWay, Converter={StaticResource InverseBooleanConverter}}"
-                            Padding="16,6">
-                            <StackPanel Orientation="Horizontal" Spacing="8">
-                                <ProgressRing Width="14" Height="14" IsActive="{x:Bind ViewModel.IsUpdatingPassword, Mode=OneWay}" Visibility="{x:Bind ViewModel.IsUpdatingPassword, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}}" />
-                                <TextBlock Text="Change Password" />
-                            </StackPanel>
-                        </Button>
-                    </controls:SettingsCard>
-                </controls:SettingsExpander.Items>
-            </controls:SettingsExpander>
-
-            <!-- Automation & Data Sync SettingsCard -->
-            <controls:SettingsCard
-                Header="Automation &amp; Sync"
-                Description="Recurring plans, funding schedules, auto-sync">
-                <controls:SettingsCard.HeaderIcon>
-                    <FontIcon Glyph="&#xE895;" />
-                </controls:SettingsCard.HeaderIcon>
-                <Button
-                    Command="{x:Bind ViewModel.RunCronJobsCommand}"
-                    IsEnabled="{x:Bind ViewModel.IsSyncing, Mode=OneWay, Converter={StaticResource InverseBooleanConverter}}"
-                    Padding="14,6">
-                    <StackPanel Orientation="Horizontal" Spacing="8">
-                        <ProgressRing Width="14" Height="14" IsActive="{x:Bind ViewModel.IsSyncing, Mode=OneWay}" Visibility="{x:Bind ViewModel.IsSyncing, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}}" />
-                        <FontIcon Glyph="&#xE895;" FontSize="12" Foreground="{ThemeResource TextFillColorPrimaryBrush}" Visibility="{x:Bind ViewModel.IsSyncing, Mode=OneWay, Converter={StaticResource InverseBooleanToVisibilityConverter}}" />
-                        <TextBlock Text="Sync Recurring" Foreground="{ThemeResource TextFillColorPrimaryBrush}" />
+            <ToggleButton x:Name="SecurityToggle"
+                          Style="{StaticResource SettingsHeaderToggleStyle}"
+                          HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                          Padding="16,12"
+                          AutomationProperties.Name="Security &amp; Password"
+                          AutomationProperties.HelpText="Account password and authentication">
+                <Grid ColumnSpacing="12">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <FontIcon Glyph="&#xE72E;" FontSize="16" />
+                    <StackPanel Grid.Column="1" Spacing="2">
+                        <TextBlock Text="Security &amp; Password" FontWeight="SemiBold" />
+                        <TextBlock Text="Account password and authentication" FontSize="12" TextWrapping="Wrap"
+                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                     </StackPanel>
-                </Button>
-            </controls:SettingsCard>
+                    <FontIcon Grid.Column="2" Glyph="&#xE70D;" FontSize="12"
+                              Visibility="{x:Bind SecurityToggle.IsChecked, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}, ConverterParameter=Inverse}" />
+                    <FontIcon Grid.Column="2" Glyph="&#xE70E;" FontSize="12"
+                              Visibility="{x:Bind SecurityToggle.IsChecked, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                </Grid>
+            </ToggleButton>
+            <StackPanel x:Name="SecurityPanel" Spacing="4" Margin="12,0,0,4"
+                        Visibility="{x:Bind SecurityToggle.IsChecked, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}}">
+                <controls:SettingsCard Header="Current Password" Description="Enter your current password">
+                    <PasswordBox x:Name="CurrentPasswordBox" PlaceholderText="Current password" PasswordRevealMode="Peek" PasswordChanged="CurrentPasswordBox_PasswordChanged" Width="260" />
+                </controls:SettingsCard>
 
-            <!-- Danger Zone Expander -->
-            <controls:SettingsExpander
-                Header="Danger Zone"
-                Description="Erase workspace records or delete account"
-                BorderBrush="#40EF4444"
-                BorderThickness="1"
-                IsExpanded="False">
-                <controls:SettingsExpander.HeaderIcon>
-                    <FontIcon Glyph="&#xE7BA;" Foreground="#EF4444" />
-                </controls:SettingsExpander.HeaderIcon>
+                <controls:SettingsCard Header="New Password" Description="Minimum 6 characters">
+                    <PasswordBox x:Name="NewPasswordBox" PlaceholderText="New password" PasswordRevealMode="Peek" PasswordChanged="NewPasswordBox_PasswordChanged" Width="260" />
+                </controls:SettingsCard>
 
-                <controls:SettingsExpander.Items>
-                    <controls:SettingsCard
-                        Header="Reset Financial Data"
-                        Description="Permanently erase transactions, assets, budgets, debts, and goals">
-                        <Button
-                            Click="ResetData_Click"
-                            IsEnabled="{x:Bind ViewModel.IsResettingData, Mode=OneWay, Converter={StaticResource InverseBooleanConverter}}"
-                            Padding="14,6">
-                            <StackPanel Orientation="Horizontal" Spacing="8">
-                                <ProgressRing Width="14" Height="14" IsActive="{x:Bind ViewModel.IsResettingData, Mode=OneWay}" Visibility="{x:Bind ViewModel.IsResettingData, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}}" />
-                                <FontIcon Glyph="&#xE74D;" FontSize="12" Foreground="#F59E0B" Visibility="{x:Bind ViewModel.IsResettingData, Mode=OneWay, Converter={StaticResource InverseBooleanToVisibilityConverter}}" />
-                                <TextBlock Text="Reset Data" Foreground="#F59E0B" FontWeight="SemiBold" />
-                            </StackPanel>
-                        </Button>
-                    </controls:SettingsCard>
+                <controls:SettingsCard Header="Confirm New Password" Description="Re-enter new password to verify">
+                    <PasswordBox x:Name="ConfirmPasswordBox" PlaceholderText="Confirm password" PasswordRevealMode="Peek" PasswordChanged="ConfirmPasswordBox_PasswordChanged" Width="260" />
+                </controls:SettingsCard>
 
-                    <controls:SettingsCard
-                        Header="Delete Account"
-                        Description="Permanently destroy account and all cloud data">
-                        <Button
-                            Click="DeleteAccount_Click"
-                            IsEnabled="{x:Bind ViewModel.IsDeletingAccount, Mode=OneWay, Converter={StaticResource InverseBooleanConverter}}"
-                            Padding="14,6"
-                            Background="#1AEF4444"
-                            BorderBrush="#40EF4444">
-                            <StackPanel Orientation="Horizontal" Spacing="8">
-                                <ProgressRing Width="14" Height="14" IsActive="{x:Bind ViewModel.IsDeletingAccount, Mode=OneWay}" Visibility="{x:Bind ViewModel.IsDeletingAccount, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}}" />
-                                <FontIcon Glyph="&#xE8FA;" FontSize="12" Foreground="#EF4444" Visibility="{x:Bind ViewModel.IsDeletingAccount, Mode=OneWay, Converter={StaticResource InverseBooleanToVisibilityConverter}}" />
-                                <TextBlock Text="Delete Account" Foreground="#EF4444" FontWeight="SemiBold" />
-                            </StackPanel>
-                        </Button>
-                    </controls:SettingsCard>
-                </controls:SettingsExpander.Items>
-            </controls:SettingsExpander>
+                <controls:SettingsCard Header="Update Password" Description="Apply your new credentials">
+                    <Button
+                        Command="{x:Bind ViewModel.ChangePasswordCommand}"
+                        IsEnabled="{x:Bind ViewModel.IsUpdatingPassword, Mode=OneWay, Converter={StaticResource InverseBooleanConverter}}"
+                        Padding="16,6">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <ProgressRing Width="14" Height="14" IsActive="{x:Bind ViewModel.IsUpdatingPassword, Mode=OneWay}" Visibility="{x:Bind ViewModel.IsUpdatingPassword, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                            <TextBlock Text="Change Password" />
+                        </StackPanel>
+                    </Button>
+                </controls:SettingsCard>
+            </StackPanel>
+
+            <ToggleButton x:Name="DangerToggle"
+                          Style="{StaticResource SettingsHeaderToggleStyle}"
+                          HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                          Padding="16,12"
+                          AutomationProperties.Name="Danger Zone"
+                          AutomationProperties.HelpText="Erase workspace records or delete account">
+                <Grid ColumnSpacing="12">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <FontIcon Glyph="&#xE7BA;" FontSize="16" Foreground="#EF4444" />
+                    <StackPanel Grid.Column="1" Spacing="2">
+                        <TextBlock Text="Danger Zone" FontWeight="SemiBold" />
+                        <TextBlock Text="Erase workspace records or delete account" FontSize="12" TextWrapping="Wrap"
+                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                    </StackPanel>
+                    <FontIcon Grid.Column="2" Glyph="&#xE70D;" FontSize="12"
+                              Visibility="{x:Bind DangerToggle.IsChecked, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}, ConverterParameter=Inverse}" />
+                    <FontIcon Grid.Column="2" Glyph="&#xE70E;" FontSize="12"
+                              Visibility="{x:Bind DangerToggle.IsChecked, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                </Grid>
+            </ToggleButton>
+            <StackPanel x:Name="DangerPanel" Spacing="4" Margin="12,0,0,4"
+                        Visibility="{x:Bind DangerToggle.IsChecked, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}}">
+                <controls:SettingsCard
+                    Header="Reset Financial Data"
+                    Description="Permanently erase transactions, assets, budgets, debts, and goals">
+                    <Button
+                        Click="ResetData_Click"
+                        IsEnabled="{x:Bind ViewModel.IsResettingData, Mode=OneWay, Converter={StaticResource InverseBooleanConverter}}"
+                        Padding="14,6">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <ProgressRing Width="14" Height="14" IsActive="{x:Bind ViewModel.IsResettingData, Mode=OneWay}" Visibility="{x:Bind ViewModel.IsResettingData, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                            <FontIcon Glyph="&#xE74D;" FontSize="12" Foreground="#F59E0B" Visibility="{x:Bind ViewModel.IsResettingData, Mode=OneWay, Converter={StaticResource InverseBooleanToVisibilityConverter}}" />
+                            <TextBlock Text="Reset Data" Foreground="#F59E0B" FontWeight="SemiBold" />
+                        </StackPanel>
+                    </Button>
+                </controls:SettingsCard>
+
+                <controls:SettingsCard
+                    Header="Delete Account"
+                    Description="Permanently destroy account and all cloud data">
+                    <Button
+                        Click="DeleteAccount_Click"
+                        IsEnabled="{x:Bind ViewModel.IsDeletingAccount, Mode=OneWay, Converter={StaticResource InverseBooleanConverter}}"
+                        Padding="14,6"
+                        Background="#1AEF4444"
+                        BorderBrush="#40EF4444">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <ProgressRing Width="14" Height="14" IsActive="{x:Bind ViewModel.IsDeletingAccount, Mode=OneWay}" Visibility="{x:Bind ViewModel.IsDeletingAccount, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                            <FontIcon Glyph="&#xE8FA;" FontSize="12" Foreground="#EF4444" Visibility="{x:Bind ViewModel.IsDeletingAccount, Mode=OneWay, Converter={StaticResource InverseBooleanToVisibilityConverter}}" />
+                            <TextBlock Text="Delete Account" Foreground="#EF4444" FontWeight="SemiBold" />
+                        </StackPanel>
+                    </Button>
+                </controls:SettingsCard>
+            </StackPanel>
 
             <!-- About Info Footer (Plain Text) -->
             <StackPanel Spacing="3" Margin="4,20,0,12">

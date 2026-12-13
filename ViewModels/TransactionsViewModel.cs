@@ -21,7 +21,7 @@ public partial class TransactionsViewModel : ObservableObject
     private readonly IBusyIndicatorService _busyIndicatorService;
     private readonly IFxRateService _fxRateService;
 
-    private List<Transaction> _allTransactions = new();
+    private List<Category>? _displayedCategories;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ShowEndOfTransactions))]
@@ -101,14 +101,27 @@ public partial class TransactionsViewModel : ObservableObject
         _fxRateService = fxRateService;
 
         CurrencySymbol = _settingsService.Settings.CurrencySymbol;
-        _settingsService.CurrencyChanged += _ =>
-        {
-            CurrencySymbol = _settingsService.Settings.CurrencySymbol;
-            UpdateSummaryTotals();
-        };
-        _dataCacheService.DataUpdated += OnDataUpdated;
-
         LoadCategories();
+    }
+
+    public void Attach()
+    {
+        _settingsService.CurrencyChanged += OnCurrencyChanged;
+        _dataCacheService.DataUpdated += OnDataUpdated;
+        LoadCategories();
+        OnCurrencyChanged(_settingsService.Settings.PreferredCurrency);
+    }
+
+    public void Detach()
+    {
+        _settingsService.CurrencyChanged -= OnCurrencyChanged;
+        _dataCacheService.DataUpdated -= OnDataUpdated;
+    }
+
+    private void OnCurrencyChanged(string _)
+    {
+        CurrencySymbol = _settingsService.Settings.CurrencySymbol;
+        UpdateSummaryTotals();
     }
 
     private void OnDataUpdated(DataCacheType types)
@@ -130,8 +143,9 @@ public partial class TransactionsViewModel : ObservableObject
     private void LoadCategories()
     {
         var cats = _dataCacheService.CachedCategories;
-        if (cats != null)
+        if (cats != null && !ReferenceEquals(cats, _displayedCategories))
         {
+            _displayedCategories = cats;
             Categories.Clear();
             Categories.Add("ALL");
             foreach (var cat in cats)
@@ -182,9 +196,8 @@ public partial class TransactionsViewModel : ObservableObject
 
         try
         {
-            LoadCategories();
-
-            var res = await _transactionService.GetTransactionsAsync(
+            var filters = _dataCacheService.RevalidateAsync(DataCacheType.Categories | DataCacheType.Assets);
+            var transactions = _transactionService.GetTransactionsAsync(
                 category: SelectedCategory,
                 type: SelectedType,
                 startDate: StartDate?.UtcDateTime,
@@ -193,18 +206,21 @@ public partial class TransactionsViewModel : ObservableObject
                 limit: PageSize,
                 search: SearchText);
 
+            await filters;
+            var res = await transactions;
+
             if (res.Success && res.Data != null)
             {
                 PopulateAccountDisplays(res.Data);
 
-                if (resetPage)
+                if (!resetPage)
                 {
-                    FilteredTransactions.Clear();
+                    foreach (var tx in res.Data) FilteredTransactions.Add(tx);
                 }
-
-                foreach (var tx in res.Data)
+                else if (!FilteredTransactions.SequenceEqual(res.Data))
                 {
-                    FilteredTransactions.Add(tx);
+                    // One binding update instead of clearing and inserting every row again.
+                    FilteredTransactions = new ObservableCollection<Transaction>(res.Data);
                 }
 
                 if (res.Meta != null)

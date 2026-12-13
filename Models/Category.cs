@@ -60,24 +60,13 @@ public class Category
     {
         get
         {
-            var symbol = "₹";
-            try
-            {
-                var settings = App.GetService<TheRichScript_WinUI.Services.ISettingsService>();
-                if (settings?.Settings?.CurrencySymbol != null)
-                {
-                    symbol = settings.Settings.CurrencySymbol;
-                }
-            }
-            catch { }
-
-            if (MonthlyLimit.HasValue && YearlyLimit.HasValue)
-                return $"Monthly: {symbol} {MonthlyLimit.Value:N0} | Yearly: {symbol} {YearlyLimit.Value:N0}";
-            if (MonthlyLimit.HasValue)
-                return $"Monthly: {symbol} {MonthlyLimit.Value:N0}";
-            if (YearlyLimit.HasValue)
-                return $"Yearly: {symbol} {YearlyLimit.Value:N0}";
-            return "No budget limits set";
+            var code = App.GetService<Services.ISettingsService>().Settings.PreferredCurrency;
+            string Money(double value) => Services.CountryCurrencyData.GetCurrencySymbol(code)
+                + Services.CountryCurrencyData.FormatAmount(value, code);
+            var limits = new List<string>();
+            if (MonthlyLimit is > 0) limits.Add($"Monthly {Money(MonthlyLimit.Value)}");
+            if (YearlyLimit is > 0) limits.Add($"Yearly {Money(YearlyLimit.Value)}");
+            return limits.Count == 0 ? "No limits" : string.Join("  ·  ", limits);
         }
     }
 }

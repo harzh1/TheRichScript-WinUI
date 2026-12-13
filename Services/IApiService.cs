@@ -109,9 +109,9 @@ public class ApiService : IApiService
         }
     }
 
-    public async Task<ApiResponse<T>> PostAsync<T>(string endpoint, object? body = null) => await PostInternalAsync<T>(endpoint, body, isRetry: false);
+    public async Task<ApiResponse<T>> PostAsync<T>(string endpoint, object? body = null) => await PostInternalAsync<T>(endpoint, body, Guid.NewGuid().ToString("N"), isRetry: false);
 
-    private async Task<ApiResponse<T>> PostInternalAsync<T>(string endpoint, object? body, bool isRetry)
+    private async Task<ApiResponse<T>> PostInternalAsync<T>(string endpoint, object? body, string operationKey, bool isRetry)
     {
         try
         {
@@ -128,8 +128,10 @@ public class ApiService : IApiService
             }
 
             LogHttp($"POST {uri}");
-            using var response = await _httpClient.PostAsync(uri, content);
-            return await HandleResponseAsync<T>(response, $"POST {uri}", isRetry ? null : () => PostInternalAsync<T>(endpoint, body, true));
+            using var request = new HttpRequestMessage(HttpMethod.Post, uri) { Content = content };
+            request.Headers.Add("Idempotency-Key", operationKey);
+            using var response = await _httpClient.SendAsync(request);
+            return await HandleResponseAsync<T>(response, $"POST {uri}", isRetry ? null : () => PostInternalAsync<T>(endpoint, body, operationKey, true));
         }
         catch (Exception ex)
         {
@@ -143,9 +145,9 @@ public class ApiService : IApiService
         }
     }
 
-    public async Task<ApiResponse<T>> PutAsync<T>(string endpoint, object? body = null) => await PutInternalAsync<T>(endpoint, body, isRetry: false);
+    public async Task<ApiResponse<T>> PutAsync<T>(string endpoint, object? body = null) => await PutInternalAsync<T>(endpoint, body, Guid.NewGuid().ToString("N"), isRetry: false);
 
-    private async Task<ApiResponse<T>> PutInternalAsync<T>(string endpoint, object? body, bool isRetry)
+    private async Task<ApiResponse<T>> PutInternalAsync<T>(string endpoint, object? body, string operationKey, bool isRetry)
     {
         try
         {
@@ -162,8 +164,10 @@ public class ApiService : IApiService
             }
 
             LogHttp($"PUT {uri}");
-            using var response = await _httpClient.PutAsync(uri, content);
-            return await HandleResponseAsync<T>(response, $"PUT {uri}", isRetry ? null : () => PutInternalAsync<T>(endpoint, body, true));
+            using var request = new HttpRequestMessage(HttpMethod.Put, uri) { Content = content };
+            request.Headers.Add("Idempotency-Key", operationKey);
+            using var response = await _httpClient.SendAsync(request);
+            return await HandleResponseAsync<T>(response, $"PUT {uri}", isRetry ? null : () => PutInternalAsync<T>(endpoint, body, operationKey, true));
         }
         catch (Exception ex)
         {
@@ -177,9 +181,9 @@ public class ApiService : IApiService
         }
     }
 
-    public async Task<ApiResponse<T>> DeleteAsync<T>(string endpoint, object? body = null) => await DeleteInternalAsync<T>(endpoint, body, isRetry: false);
+    public async Task<ApiResponse<T>> DeleteAsync<T>(string endpoint, object? body = null) => await DeleteInternalAsync<T>(endpoint, body, Guid.NewGuid().ToString("N"), isRetry: false);
 
-    private async Task<ApiResponse<T>> DeleteInternalAsync<T>(string endpoint, object? body, bool isRetry)
+    private async Task<ApiResponse<T>> DeleteInternalAsync<T>(string endpoint, object? body, string operationKey, bool isRetry)
     {
         try
         {
@@ -193,8 +197,9 @@ public class ApiService : IApiService
             }
 
             LogHttp($"DELETE {uri}");
+            request.Headers.Add("Idempotency-Key", operationKey);
             using var response = await _httpClient.SendAsync(request);
-            return await HandleResponseAsync<T>(response, $"DELETE {uri}", isRetry ? null : () => DeleteInternalAsync<T>(endpoint, body, true));
+            return await HandleResponseAsync<T>(response, $"DELETE {uri}", isRetry ? null : () => DeleteInternalAsync<T>(endpoint, body, operationKey, true));
         }
         catch (Exception ex)
         {
@@ -210,15 +215,15 @@ public class ApiService : IApiService
 
     public async Task<ApiResponse<T>> PostMultipartAsync<T>(string endpoint, IEnumerable<KeyValuePair<string, string>> stringFields, List<(string fieldName, string filePath)> files)
     {
-        return await SendMultipartAsync<T>(HttpMethod.Post, endpoint, stringFields, files, isRetry: false);
+        return await SendMultipartAsync<T>(HttpMethod.Post, endpoint, stringFields, files, Guid.NewGuid().ToString("N"), isRetry: false);
     }
 
     public async Task<ApiResponse<T>> PutMultipartAsync<T>(string endpoint, IEnumerable<KeyValuePair<string, string>> stringFields, List<(string fieldName, string filePath)> files)
     {
-        return await SendMultipartAsync<T>(HttpMethod.Put, endpoint, stringFields, files, isRetry: false);
+        return await SendMultipartAsync<T>(HttpMethod.Put, endpoint, stringFields, files, Guid.NewGuid().ToString("N"), isRetry: false);
     }
 
-    private async Task<ApiResponse<T>> SendMultipartAsync<T>(HttpMethod method, string endpoint, IEnumerable<KeyValuePair<string, string>> stringFields, List<(string fieldName, string filePath)> files, bool isRetry)
+    private async Task<ApiResponse<T>> SendMultipartAsync<T>(HttpMethod method, string endpoint, IEnumerable<KeyValuePair<string, string>> stringFields, List<(string fieldName, string filePath)> files, string operationKey, bool isRetry)
     {
         try
         {
@@ -247,8 +252,9 @@ public class ApiService : IApiService
 
                 LogHttp($"{method} (Multipart) {uri}");
                 using var request = new HttpRequestMessage(method, uri) { Content = formData };
+                request.Headers.Add("Idempotency-Key", operationKey);
                 using var response = await _httpClient.SendAsync(request);
-                return await HandleResponseAsync<T>(response, $"{method} (Multipart) {uri}", isRetry ? null : () => SendMultipartAsync<T>(method, endpoint, stringFields, files, true));
+                return await HandleResponseAsync<T>(response, $"{method} (Multipart) {uri}", isRetry ? null : () => SendMultipartAsync<T>(method, endpoint, stringFields, files, operationKey, true));
             }
             finally
             {
@@ -274,7 +280,7 @@ public class ApiService : IApiService
     {
         var rawContent = await response.Content.ReadAsStringAsync();
         var statusCode = (int)response.StatusCode;
-        LogHttp($"RESPONSE [{statusCode}] {requestContext} -> {rawContent}");
+        LogHttp($"RESPONSE [{statusCode}] {requestContext}");
 
         if (response.StatusCode == System.Net.HttpStatusCode.Unauthorized &&
             retryFunc != null &&
@@ -325,7 +331,7 @@ public class ApiService : IApiService
             }
 
             // Deserialization strategy based on type and payload shape
-            if (typeof(T) == typeof(Models.AuthResponse) || typeof(T) == typeof(Models.TransactionListResponse))
+            if (typeof(T) == typeof(Models.AuthResponse) || typeof(T) == typeof(Models.TransactionListResponse) || typeof(T) == typeof(Models.NotificationListResponse))
             {
                 result.Data = JsonSerializer.Deserialize<T>(rawContent, JsonOptions);
             }
@@ -405,13 +411,6 @@ public class ApiService : IApiService
         return rawContent;
     }
 
-    private static void LogHttp(string message)
-    {
-        try
-        {
-            var logPath = AppStorageHelper.GetFilePath("app.log");
-            File.AppendAllText(logPath, $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}] [HTTP] {message}\n");
-        }
-        catch { }
-    }
+    [System.Diagnostics.Conditional("DEBUG")]
+    private static void LogHttp(string message) => System.Diagnostics.Debug.WriteLine(message);
 }

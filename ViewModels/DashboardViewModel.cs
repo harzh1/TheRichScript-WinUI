@@ -15,7 +15,6 @@ public partial class DashboardViewModel : ObservableObject
     private readonly ITransactionService _transactionService;
     private readonly IGoalService _goalService;
     private readonly IAssetService _assetService;
-    private readonly IPlanService _planService;
     private readonly IDialogService _dialogService;
     private readonly INavigationService _navigationService;
     private readonly ISettingsService _settingsService;
@@ -52,7 +51,6 @@ public partial class DashboardViewModel : ObservableObject
         ITransactionService transactionService,
         IGoalService goalService,
         IAssetService assetService,
-        IPlanService planService,
         IDialogService dialogService,
         INavigationService navigationService,
         ISettingsService settingsService,
@@ -64,7 +62,6 @@ public partial class DashboardViewModel : ObservableObject
         _transactionService = transactionService;
         _goalService = goalService;
         _assetService = assetService;
-        _planService = planService;
         _dialogService = dialogService;
         _navigationService = navigationService;
         _settingsService = settingsService;
@@ -73,8 +70,24 @@ public partial class DashboardViewModel : ObservableObject
         _fxRateService = fxRateService;
 
         CurrencySymbol = _settingsService.Settings.CurrencySymbol;
-        _settingsService.CurrencyChanged += _ => CurrencySymbol = _settingsService.Settings.CurrencySymbol;
+    }
+
+    public void Attach()
+    {
+        _settingsService.CurrencyChanged += OnCurrencyChanged;
         _dataCacheService.DataUpdated += OnDataUpdated;
+        OnCurrencyChanged(_settingsService.Settings.PreferredCurrency);
+    }
+
+    public void Detach()
+    {
+        _settingsService.CurrencyChanged -= OnCurrencyChanged;
+        _dataCacheService.DataUpdated -= OnDataUpdated;
+    }
+
+    private void OnCurrencyChanged(string _)
+    {
+        CurrencySymbol = _settingsService.Settings.CurrencySymbol;
     }
 
     private void OnDataUpdated(DataCacheType types)
@@ -89,8 +102,21 @@ public partial class DashboardViewModel : ObservableObject
         }
     }
 
+    private (AnalyticsSummary? Analytics, List<Transaction>? Transactions, List<Goal>? Goals, List<PlannedExpense>? Plans, List<Asset>? Assets, string? Currency) _applied;
+
     private void ApplyCachedData()
     {
+        // The cache replaces each list on refresh. Attach, Loaded and DataUpdated
+        // can all observe the same snapshot during a single navigation.
+        var snapshot = (_dataCacheService.CachedAnalytics,
+            _dataCacheService.CachedTransactions,
+            _dataCacheService.CachedGoals,
+            _dataCacheService.CachedPlans,
+            _dataCacheService.CachedAssets,
+            _settingsService.Settings.PreferredCurrency);
+        if (_applied == snapshot) return;
+        _applied = snapshot;
+
         // 1. Analytics
         if (_dataCacheService.CachedAnalytics != null)
         {
@@ -109,7 +135,8 @@ public partial class DashboardViewModel : ObservableObject
                     totalMonthly += item.Monthly;
                 }
 
-                foreach (var (catName, catData) in Analytics.ExpensesByCategory)
+                foreach (var (catName, catData) in Analytics.ExpensesByCategory
+                             .OrderByDescending(entry => entry.Value.Monthly).Take(5))
                 {
                     if (catData.Monthly > 0)
                     {
@@ -150,7 +177,7 @@ public partial class DashboardViewModel : ObservableObject
         if (_dataCacheService.CachedTransactions != null)
         {
             RecentTransactions.Clear();
-            foreach (var tx in _dataCacheService.CachedTransactions.Take(6))
+            foreach (var tx in _dataCacheService.CachedTransactions.Take(5))
             {
                 RecentTransactions.Add(tx);
             }
@@ -162,17 +189,18 @@ public partial class DashboardViewModel : ObservableObject
             PinnedGoals.Clear();
             foreach (var goal in _dataCacheService.CachedGoals)
             {
-                if (goal.IsPinned || PinnedGoals.Count < 3)
+                if (goal.IsPinned)
                 {
                     PinnedGoals.Add(goal);
                 }
             }
         }
 
-        // 5. Quick Add Templates (MANUAL plans) - sync in-place without destructive Clear()
         if (_dataCacheService.CachedPlans != null)
         {
-            SyncPlansCollection(QuickAddTemplates, _dataCacheService.CachedPlans, AvailableAssets);
+            QuickAddTemplates.Clear();
+            foreach (var plan in _dataCacheService.CachedPlans.Where(p => !p.IsRecurring))
+                QuickAddTemplates.Add(plan);
         }
     }
 
@@ -206,47 +234,11 @@ public partial class DashboardViewModel : ObservableObject
         }
     }
 
-    private static void SyncPlansCollection(ObservableCollection<PlannedExpense> target, System.Collections.Generic.IList<PlannedExpense> source, ObservableCollection<Asset> availableAssets)
-    {
-        var defaultAssetId = availableAssets.FirstOrDefault()?.Id;
-        var manualPlans = source.Where(p => string.Equals(p.Type, "MANUAL", StringComparison.OrdinalIgnoreCase)).ToList();
+    private const DataCacheType DashboardData = DataCacheType.Analytics | DataCacheType.Transactions |
+        DataCacheType.Goals | DataCacheType.Plans | DataCacheType.Assets;
 
-        for (int i = target.Count - 1; i >= 0; i--)
-        {
-            if (!manualPlans.Any(s => s.Id == target[i].Id))
-            {
-                target.RemoveAt(i);
-            }
-        }
-
-        for (int i = 0; i < manualPlans.Count; i++)
-        {
-            var src = manualPlans[i];
-            var existing = target.FirstOrDefault(t => t.Id == src.Id);
-
-            if (existing == null)
-            {
-                if (string.IsNullOrEmpty(src.AssetId) && !string.IsNullOrEmpty(defaultAssetId))
-                {
-                    src.AssetId = defaultAssetId;
-                }
-                target.Insert(Math.Min(i, target.Count), src);
-            }
-            else
-            {
-                existing.Name = src.Name;
-                existing.Category = src.Category;
-                existing.CategoryId = src.CategoryId;
-                existing.Type = src.Type;
-                existing.TxType = src.TxType;
-
-                if (string.IsNullOrEmpty(existing.AssetId))
-                {
-                    existing.AssetId = !string.IsNullOrEmpty(src.AssetId) ? src.AssetId : defaultAssetId;
-                }
-            }
-        }
-    }
+    [RelayCommand]
+    public Task RefreshAsync() => _dataCacheService.RevalidateAsync(DashboardData, force: true);
 
     [RelayCommand]
     public async Task LoadDashboardDataAsync()
@@ -258,7 +250,7 @@ public partial class DashboardViewModel : ObservableObject
             IsLoading = false;
 
             // Trigger silent background revalidation
-            _ = _dataCacheService.RevalidateAsync(DataCacheType.Analytics | DataCacheType.Transactions | DataCacheType.Goals | DataCacheType.Plans | DataCacheType.Assets);
+            _ = _dataCacheService.RevalidateAsync(DashboardData);
             return;
         }
 
@@ -267,7 +259,7 @@ public partial class DashboardViewModel : ObservableObject
 
         try
         {
-            await _dataCacheService.WarmUpAllDataAsync();
+            await _dataCacheService.RevalidateAsync(DashboardData);
             ApplyCachedData();
         }
         catch (Exception ex)
@@ -308,41 +300,6 @@ public partial class DashboardViewModel : ObservableObject
                 else
                 {
                     await _dialogService.ShowErrorAsync(response.Error ?? "Failed to log transaction.");
-                }
-            }
-            catch (Exception ex)
-            {
-                await _dialogService.ShowErrorAsync(ex.Message);
-            }
-        }
-    }
-
-    [RelayCommand]
-    public async Task DeleteQuickAddTemplateAsync(PlannedExpense template)
-    {
-        if (template == null) return;
-
-        var confirmed = await _dialogService.ShowConfirmationAsync(
-            "Delete Quick Add Template",
-            $"Are you sure you want to delete the template '{template.Name}'?",
-            "Delete",
-            "Cancel");
-
-        if (!confirmed) return;
-
-        using (_busyIndicatorService.BeginBusy($"Deleting template '{template.Name}'..."))
-        {
-            try
-            {
-                var response = await _planService.DeletePlanAsync(template.Id);
-                if (response.Success)
-                {
-                    QuickAddTemplates.Remove(template);
-                    _dataCacheService.Invalidate(DataCacheType.Plans);
-                }
-                else
-                {
-                    await _dialogService.ShowErrorAsync(response.Error ?? "Failed to delete template.");
                 }
             }
             catch (Exception ex)

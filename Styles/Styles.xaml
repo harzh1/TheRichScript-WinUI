@@ -67,6 +67,11 @@
     <SolidColorBrush x:Key="AccentPurpleBrush" Color="#6366F1" />
     <SolidColorBrush x:Key="AccentPurpleSubtleBrush" Color="#1A6366F1" />
 
+    <SolidColorBrush x:Key="PortfolioBrush" Color="#1681D4" />
+    <SolidColorBrush x:Key="FlowIncomeBrush" Color="#009B78" />
+    <SolidColorBrush x:Key="FlowExpenseBrush" Color="#DB682B" />
+    <SolidColorBrush x:Key="FlowSavingsBrush" Color="#7775E9" />
+
     <!-- Fluent Card Style -->
     <Style x:Key="FluentCardStyle" TargetType="Border">
         <Setter Property="Background" Value="{ThemeResource CardBackgroundFillColorDefaultBrush}" />

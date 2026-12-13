@@ -19,7 +19,6 @@ public partial class SettingsViewModel : ObservableObject
 {
     private readonly IAuthService _authService;
     private readonly ISettingsService _settingsService;
-    private readonly IAnalyticsService _analyticsService;
     private readonly IDialogService _dialogService;
     private readonly INavigationService _navigationService;
     private readonly IBusyIndicatorService _busyIndicatorService;
@@ -94,14 +93,32 @@ public partial class SettingsViewModel : ObservableObject
     [ObservableProperty]
     private bool isUpdatingPassword;
 
-    [ObservableProperty]
-    private bool isSyncing;
 
     [ObservableProperty]
     private bool isResettingData;
 
     [ObservableProperty]
     private bool isDeletingAccount;
+
+    [ObservableProperty]
+    private bool catalogUnavailable = !CountryCurrencyData.IsReady;
+
+    [RelayCommand]
+    private async Task RetryCatalogAsync()
+    {
+        CatalogUnavailable = !await CountryCurrencyData.LoadAsync(App.GetService<IApiService>(), _settingsService.Settings);
+        OnPropertyChanged(nameof(AllCountries));
+        OnPropertyChanged(nameof(AllCurrencies));
+        if (CatalogUnavailable)
+        {
+            await _dialogService.ShowErrorAsync("Unable to load country and currency choices. Check your API connection.");
+            return;
+        }
+        Country = _authService.CurrentUser?.Country ?? Country;
+        Currency = _authService.CurrentUser?.Currency ?? Currency;
+        OnPropertyChanged(nameof(Country));
+        OnPropertyChanged(nameof(Currency));
+    }
 
     public IReadOnlyList<CountryInfo> AllCountries => CountryCurrencyData.AllCountries;
     public IReadOnlyList<CurrencyInfo> AllCurrencies => CountryCurrencyData.AllCurrencies;
@@ -110,7 +127,6 @@ public partial class SettingsViewModel : ObservableObject
     public SettingsViewModel(
         IAuthService authService,
         ISettingsService settingsService,
-        IAnalyticsService analyticsService,
         IDialogService dialogService,
         INavigationService navigationService,
         IBusyIndicatorService busyIndicatorService,
@@ -118,21 +134,20 @@ public partial class SettingsViewModel : ObservableObject
     {
         _authService = authService;
         _settingsService = settingsService;
-        _analyticsService = analyticsService;
         _dialogService = dialogService;
         _navigationService = navigationService;
         _busyIndicatorService = busyIndicatorService;
         _dataCacheService = dataCacheService;
 
-        _authService.UserStateChanged += user =>
-        {
-            if (user != null)
-            {
-                UpdateUserProperties(user);
-            }
-        };
-
         LoadCurrentSettings();
+    }
+
+    public void Attach() => _authService.UserStateChanged += OnUserStateChanged;
+    public void Detach() => _authService.UserStateChanged -= OnUserStateChanged;
+
+    private void OnUserStateChanged(User? user)
+    {
+        if (user != null) UpdateUserProperties(user);
     }
 
     public void LoadCurrentSettings()
@@ -318,6 +333,11 @@ public partial class SettingsViewModel : ObservableObject
             return;
         }
 
+        if (CountryCurrencyData.FindCountry(Country) == null || CountryCurrencyData.FindCurrency(Currency) == null)
+        {
+            await _dialogService.ShowErrorAsync("Load and select a country and currency before saving.");
+            return;
+        }
         IsSavingProfile = true;
 
         using (_busyIndicatorService.BeginBusy("Saving profile changes..."))
@@ -405,24 +425,28 @@ public partial class SettingsViewModel : ObservableObject
     }
 
     [RelayCommand]
-    private void SaveAppSettings()
+    private async Task SaveAppSettingsAsync()
     {
         _settingsService.Settings.AppTheme = SelectedTheme;
+        var changedEndpoint = _settingsService.Settings.ApiBaseUrl != ApiBaseUrl;
         _settingsService.Settings.ApiBaseUrl = ApiBaseUrl;
         _settingsService.Settings.PreferredCurrency = Currency;
         _settingsService.SaveSettings();
 
-        _dialogService.ShowMessageAsync("Settings Saved", "Application settings have been saved.");
+        if (changedEndpoint) await RetryCatalogAsync();
+        await _dialogService.ShowMessageAsync("Settings Saved", "Application settings have been saved.");
     }
 
     public void SaveThemePreference()
     {
-        if (!string.IsNullOrEmpty(SelectedTheme))
+        if (string.IsNullOrEmpty(SelectedTheme) ||
+            string.Equals(SelectedTheme, _settingsService.Settings.AppTheme, StringComparison.OrdinalIgnoreCase))
         {
-            App.SetAppTheme(SelectedTheme);
-            _settingsService.Settings.AppTheme = SelectedTheme;
-            _settingsService.SaveSettings();
+            return;
         }
+
+        _settingsService.Settings.AppTheme = SelectedTheme;
+        _settingsService.SaveSettings();
     }
 
     [RelayCommand]
@@ -435,38 +459,6 @@ public partial class SettingsViewModel : ObservableObject
     private void SetLocalApiUrl()
     {
         ApiBaseUrl = AppSettings.LocalApiUrl;
-    }
-
-    [RelayCommand]
-    private async Task RunCronJobsAsync()
-    {
-        if (IsSyncing) return;
-        IsSyncing = true;
-
-        using (_busyIndicatorService.BeginBusy("Executing recurring schedules..."))
-        {
-            try
-            {
-                var response = await _analyticsService.TriggerCronJobsAsync();
-                if (response.Success)
-                {
-                    _dataCacheService.Invalidate(DataCacheType.All);
-                    await _dialogService.ShowMessageAsync("Cron Jobs Executed", "Recurring plans and auto-funding schedules processed successfully.");
-                }
-                else
-                {
-                    await _dialogService.ShowErrorAsync(response.Error ?? "Cron execution failed.");
-                }
-            }
-            catch (Exception ex)
-            {
-                await _dialogService.ShowErrorAsync(ex.Message);
-            }
-            finally
-            {
-                IsSyncing = false;
-            }
-        }
     }
 
     [RelayCommand]

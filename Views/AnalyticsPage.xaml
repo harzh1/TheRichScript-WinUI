@@ -7,11 +7,11 @@
     xmlns:models="using:TheRichScript_WinUI.Models"
     xmlns:controls="using:TheRichScript_WinUI.Controls"
     xmlns:vm="using:TheRichScript_WinUI.ViewModels"
-    xmlns:lvc="using:LiveChartsCore.SkiaSharpView.WinUI"
+    xmlns:charts="using:Microsoft.UI.Xaml.Controls.Charts"
     mc:Ignorable="d">
 
     <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="24,16,24,20">
-        <StackPanel Spacing="16" MaxWidth="1400" HorizontalAlignment="Stretch">
+        <StackPanel Spacing="13" MaxWidth="1400" HorizontalAlignment="Stretch">
 
             <!-- ═══════════════════════════════════════════════════════════ -->
             <!-- 1. Header Row (Title on Left, Month Picker + Refresh on Right) -->
@@ -22,7 +22,7 @@
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
 
-                <TextBlock Text="Financial Analytics" Style="{StaticResource PageHeaderTextStyle}" FontSize="22" VerticalAlignment="Center" />
+                <TextBlock Text="Analytics" Style="{StaticResource PageHeaderTextStyle}" FontSize="22" VerticalAlignment="Center" />
 
                 <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
                     <DropDownButton x:Name="MonthPickerDropDown" Style="{StaticResource SmallHeaderButtonStyle}" VerticalAlignment="Center">
@@ -81,7 +81,7 @@
                             </Flyout>
                         </DropDownButton.Flyout>
                     </DropDownButton>
-                    <Button Style="{StaticResource SmallHeaderIconButton}" Command="{x:Bind ViewModel.LoadAnalyticsDataCommand}" ToolTipService.ToolTip="Refresh Analytics">
+                    <Button Style="{StaticResource SmallHeaderIconButton}" Command="{x:Bind ViewModel.RefreshCommand}" ToolTipService.ToolTip="Refresh Analytics">
                         <FontIcon Glyph="&#xE72C;" FontSize="12" />
                     </Button>
                 </StackPanel>
@@ -90,72 +90,30 @@
             <!-- Loading Indicator -->
             <ProgressBar IsIndeterminate="True" Visibility="{x:Bind ViewModel.IsLoading, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}}" />
 
-            <!-- ═══════════════════════════════════════════════════════════ -->
-            <!-- 2. Selected Month KPI Summary Cards (4 Columns) -->
-            <!-- ═══════════════════════════════════════════════════════════ -->
-            <Grid ColumnSpacing="12">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="*" />
-                </Grid.ColumnDefinitions>
+            <controls:OverviewMetrics x:Name="Metrics"/>
 
-                <!-- 1. Month Income -->
-                <controls:KpiCardControl
-                    Grid.Column="0"
-                    Title="Month Income"
-                    Value="{x:Bind ViewModel.AnalyticsData.MonthIncome, Mode=OneWay, Converter={StaticResource CurrencyConverter}}"
-                    Subtitle="Recorded cash inflows"
-                    Glyph="&#xEAFC;"
-                    ShowActionIcon="False" />
-
-                <!-- 2. Month Expense -->
-                <controls:KpiCardControl
-                    Grid.Column="1"
-                    Title="Month Expenses"
-                    Value="{x:Bind ViewModel.AnalyticsData.MonthExpense, Mode=OneWay, Converter={StaticResource CurrencyConverter}}"
-                    Subtitle="Recorded cash outflows"
-                    Glyph="&#xEF42;"
-                    ShowActionIcon="False" />
-
-                <!-- 3. Month Net Savings -->
-                <controls:KpiCardControl
-                    Grid.Column="2"
-                    Title="Net Savings"
-                    Value="{x:Bind ViewModel.AnalyticsData.MonthNetSavings, Mode=OneWay, Converter={StaticResource CurrencyConverter}}"
-                    Subtitle="Retained cash balance"
-                    Glyph="&#xE8D4;"
-                    ShowActionIcon="False" />
-
-                <!-- 4. Savings Rate % -->
-                <controls:KpiCardControl
-                    Grid.Column="3"
-                    Title="Savings Rate"
-                    Value="{x:Bind ViewModel.FormattedSavingsRate, Mode=OneWay}"
-                    Subtitle="Percentage of income saved"
-                    Glyph="&#xE809;"
-                    ShowActionIcon="False" />
-            </Grid>
-
-            <!-- ═══════════════════════════════════════════════════════════ -->
-            <!-- 3. Daily Spending Flow Chart -->
-            <!-- ═══════════════════════════════════════════════════════════ -->
-            <Border Style="{StaticResource FluentCardStyle}" Padding="20,16">
-                <StackPanel Spacing="12">
-                    <Grid>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
-
-                        <StackPanel Spacing="2">
-                            <TextBlock Text="Daily Spending Activity" Style="{StaticResource SectionHeaderTextStyle}" FontSize="16" />
-                            <TextBlock Text="{x:Bind ViewModel.DailySpendingSubtitle, Mode=OneWay}" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                        </StackPanel>
-
+            <controls:StaggeredPanel DesiredColumnWidth="310" MaxColumns="2" ColumnSpacing="12" RowSpacing="12">
+                <Border Style="{StaticResource FluentCardStyle}" Padding="15,12">
+                    <StackPanel Spacing="6">
+                        <Grid>
+                            <TextBlock Text="Spending" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                            <ComboBox x:Name="SpendingMode" SelectedIndex="0" SelectionChanged="SpendingModeChanged"
+                                      HorizontalAlignment="Right" FontSize="12" Padding="8,3,28,4" MinHeight="28"
+                                      AutomationProperties.Name="Spending view">
+                                <x:String>Daily</x:String>
+                                <x:String>Cumulative</x:String>
+                            </ComboBox>
+                        </Grid>
+                        <TextBlock Text="{x:Bind ViewModel.DailySpendingSubtitle, Mode=OneWay}"
+                                   Style="{StaticResource StatLabelTextStyle}" TextWrapping="Wrap"/>
+                        <Grid Height="174">
+                            <TextBlock x:Name="DailyEmpty" Text="No spending this month" VerticalAlignment="Center"
+                                       HorizontalAlignment="Center" Style="{StaticResource StatLabelTextStyle}"/>
+                            <charts:Chart x:Name="DailyChart" Background="Transparent" BorderBrush="{ThemeResource ControlStrokeColorDefaultBrush}"
+                             Foreground="{ThemeResource TextFillColorSecondaryBrush}" AutomationProperties.Name="Spending by day"/>
+                        </Grid>
                         <!-- Multi-Series Category DropDown with Checkboxes -->
-                        <DropDownButton Grid.Column="1" Style="{StaticResource SmallHeaderButtonStyle}" VerticalAlignment="Center">
+                        <DropDownButton MaxWidth="255" Style="{StaticResource SmallHeaderButtonStyle}" VerticalAlignment="Center">
                             <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
                                 <FontIcon Glyph="&#xE71C;" FontSize="11" />
                                 <TextBlock Text="{x:Bind ViewModel.SelectedSeriesSummary, Mode=OneWay}" FontSize="12" />
@@ -195,67 +153,32 @@
                                 </Flyout>
                             </DropDownButton.Flyout>
                         </DropDownButton>
-                    </Grid>
-
-                    <!-- Empty State -->
-                    <TextBlock Text="No spending activity recorded for this month."
-                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" FontSize="12" Margin="0,12"
-                               Visibility="{x:Bind ViewModel.HasDailySpending, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}, ConverterParameter=Inverse}" />
-
-                    <!-- LiveCharts2 CartesianChart -->
-                    <lvc:CartesianChart
-                        Height="220"
-                        Background="Transparent"
-                        Series="{x:Bind ViewModel.DailySpendingSeries, Mode=OneWay}"
-                        XAxes="{x:Bind ViewModel.DailySpendingXAxes, Mode=OneWay}"
-                        YAxes="{x:Bind ViewModel.DailySpendingYAxes, Mode=OneWay}"
-                        TooltipPosition="Top"
-                        EasingFunction="{x:Bind ViewModel.ChartEasing, Mode=OneWay}"
-                        AnimationsSpeed="00:00:00.550"
-                        Visibility="{x:Bind ViewModel.HasDailySpending, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}}" />
-                </StackPanel>
-            </Border>
-
-            <!-- ═══════════════════════════════════════════════════════════ -->
-            <!-- 4. Spending by Category (Donut + Side Table) -->
-            <!-- ═══════════════════════════════════════════════════════════ -->
-            <Border Style="{StaticResource FluentCardStyle}" Padding="20,16">
-                <StackPanel Spacing="14">
-                    <TextBlock Text="Spending by Category" Style="{StaticResource SectionHeaderTextStyle}" FontSize="16" />
-
-                    <!-- Empty State -->
-                    <TextBlock Text="No category expenses recorded for the selected month."
-                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" FontSize="12" Margin="0,8"
-                               Visibility="{x:Bind ViewModel.HasCategoryData, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}, ConverterParameter=Inverse}" />
-
-                    <!-- Donut + Table Container -->
-                    <Grid ColumnSpacing="24"
-                          Visibility="{x:Bind ViewModel.HasCategoryData, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}}">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="220" />
-                            <ColumnDefinition Width="*" />
-                        </Grid.ColumnDefinitions>
-
-                        <!-- Donut Chart with Centered Total Overlay -->
-                        <Grid Grid.Column="0" Height="210" Width="210" HorizontalAlignment="Center" VerticalAlignment="Center">
-                            <!-- LiveCharts2 PieChart -->
-                            <lvc:PieChart
-                                Background="Transparent"
-                                Series="{x:Bind ViewModel.CategoryPieSeries, Mode=OneWay}"
-                                EasingFunction="{x:Bind ViewModel.ChartEasing, Mode=OneWay}"
-                                AnimationsSpeed="00:00:00.650"
-                                TooltipPosition="Hidden" />
-
-                            <!-- Donut Hole Center Text -->
-                            <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="2" IsHitTestVisible="False">
-                                <TextBlock Text="TOTAL SPENT" FontSize="10" FontWeight="SemiBold" Foreground="{ThemeResource TextFillColorSecondaryBrush}" HorizontalAlignment="Center" />
-                                <TextBlock Text="{x:Bind ViewModel.FormattedTotalExpense, Mode=OneWay}" FontSize="15" FontWeight="Bold" FontFamily="Segoe UI Variable Display" Foreground="{ThemeResource TextFillColorPrimaryBrush}" HorizontalAlignment="Center" TextTrimming="CharacterEllipsis" MaxWidth="110" />
-                            </StackPanel>
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource FluentCardStyle}" Padding="15,12">
+                    <StackPanel Spacing="6">
+                        <TextBlock Text="Spending by category" FontSize="15" FontWeight="SemiBold" Margin="0,4,0,4"/>
+                        <TextBlock x:Name="CategoryCaption" Style="{StaticResource StatLabelTextStyle}"/>
+                        <Grid Height="174">
+                            <TextBlock x:Name="CategoryEmpty" Text="No category spending this month" VerticalAlignment="Center"
+                                       HorizontalAlignment="Center" Style="{StaticResource StatLabelTextStyle}"/>
+                            <charts:Chart x:Name="CategoryChart" Background="Transparent" BorderBrush="{ThemeResource ControlStrokeColorDefaultBrush}"
+                             Foreground="{ThemeResource TextFillColorSecondaryBrush}" AutomationProperties.Name="Largest spending categories"/>
                         </Grid>
+                        <HyperlinkButton Content="View breakdown" Click="ShowBreakdown" Padding="0,2" FontSize="12"
+                                         Visibility="{x:Bind ViewModel.HasCategoryData, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}}"/>
+                    </StackPanel>
+                </Border>
+            </controls:StaggeredPanel>
 
-                        <!-- Category Table -->
-                        <ListView Grid.Column="1" ItemsSource="{x:Bind ViewModel.CategoryBreakdown, Mode=OneWay}" SelectionMode="None">
-                            <ListView.ItemTemplate>
+            <controls:MonthlyTrends x:Name="Trends"/>
+
+            <Expander x:Name="Breakdown" Header="Category breakdown" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                    Visibility="{x:Bind ViewModel.HasCategoryData, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}}">
+                <StackPanel Spacing="8">
+                    <StackPanel Spacing="8">
+                        <ItemsRepeater ItemsSource="{x:Bind ViewModel.CategoryBreakdown, Mode=OneWay}" VerticalCacheLength="0.5">
+                            <ItemsRepeater.ItemTemplate>
                                 <DataTemplate x:DataType="models:CategorySpendingSummary">
                                     <Grid Padding="4,8" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="0,0,0,1">
                                         <Grid.RowDefinitions>
@@ -289,68 +212,11 @@
                                         <ProgressBar Grid.Row="1" Value="{x:Bind PercentageOfTotal}" Maximum="100" Height="4" CornerRadius="2" Margin="0,6,0,2" Foreground="{x:Bind ColorBrush}" />
                                     </Grid>
                                 </DataTemplate>
-                            </ListView.ItemTemplate>
-                        </ListView>
-                    </Grid>
+                            </ItemsRepeater.ItemTemplate>
+                        </ItemsRepeater>
+                    </StackPanel>
                 </StackPanel>
-            </Border>
-
-            <!-- ═══════════════════════════════════════════════════════════ -->
-            <!-- 5. Goals Progress Section -->
-            <!-- ═══════════════════════════════════════════════════════════ -->
-            <Border Style="{StaticResource FluentCardStyle}" Padding="20,16"
-                    Visibility="{x:Bind ViewModel.HasGoalsData, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}}">
-                <StackPanel Spacing="14">
-                    <Grid>
-                        <TextBlock Text="Goals Contribution &amp; Progress" Style="{StaticResource SectionHeaderTextStyle}" FontSize="16" VerticalAlignment="Center" />
-                        <TextBlock Text="Active Savings Targets" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" HorizontalAlignment="Right" VerticalAlignment="Center" />
-                    </Grid>
-
-                    <ItemsControl ItemsSource="{x:Bind ViewModel.GoalsProgress, Mode=OneWay}">
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate x:DataType="models:GoalProgressItem">
-                                <Grid Padding="6,10" ColumnSpacing="12" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="0,0,0,1">
-                                    <Grid.RowDefinitions>
-                                        <RowDefinition Height="Auto" />
-                                        <RowDefinition Height="Auto" />
-                                    </Grid.RowDefinitions>
-
-                                    <!-- Goal Name + Amount -->
-                                    <Grid>
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="*" />
-                                            <ColumnDefinition Width="Auto" />
-                                        </Grid.ColumnDefinitions>
-
-                                        <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                                            <Border Width="8" Height="8" CornerRadius="4" Background="{ThemeResource AccentFillColorDefaultBrush}" />
-                                            <TextBlock Text="{x:Bind Name}" FontWeight="SemiBold" FontSize="13" Foreground="{ThemeResource TextFillColorPrimaryBrush}" />
-                                        </StackPanel>
-
-                                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                                            <TextBlock Text="{x:Bind CurrentAmount, Converter={StaticResource CurrencyConverter}}" FontSize="13" FontWeight="SemiBold" Foreground="{ThemeResource AccentFillColorDefaultBrush}" />
-                                            <TextBlock Text="/" FontSize="12" Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
-                                            <TextBlock Text="{x:Bind TargetAmount, Converter={StaticResource CurrencyConverter}}" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                                            <Border Background="{ThemeResource SubtleFillColorSecondaryBrush}" CornerRadius="4" Padding="6,1" Margin="6,0,0,0">
-                                                <TextBlock FontSize="11" FontWeight="SemiBold" Foreground="{ThemeResource TextFillColorSecondaryBrush}">
-                                                    <Run Text="{x:Bind ProgressPercentage, Converter={StaticResource PercentTextConverter}}" />
-                                                </TextBlock>
-                                            </Border>
-                                        </StackPanel>
-                                    </Grid>
-
-                                    <!-- Progress Bar -->
-                                    <ProgressBar Grid.Row="1" Value="{x:Bind ProgressPercentage}" Maximum="100" Height="6" CornerRadius="3" Margin="0,8,0,2" Foreground="{ThemeResource AccentFillColorDefaultBrush}" />
-                                </Grid>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                </StackPanel>
-            </Border>
-
-            <!-- Bottom Spacing -->
-            <Border Height="20" />
-
+            </Expander>
         </StackPanel>
     </ScrollViewer>
 </Page>

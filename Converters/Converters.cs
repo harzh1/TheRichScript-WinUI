@@ -1,3 +1,4 @@
+using TheRichScript_WinUI.Services;
 using System;
 using System.Globalization;
 using Microsoft.UI;
@@ -9,11 +10,13 @@ namespace TheRichScript_WinUI.Converters;
 
 public class CurrencyConverter : IValueConverter
 {
+    public bool Compact { get; set; }
+
     private static readonly SolidColorBrush DefaultBrush = new(Colors.Gray);
 
     public object Convert(object? value, Type targetType, object? parameter, string language)
     {
-        if (value == null) return "₹0.00";
+        value ??= 0;
 
         double amount = 0;
         if (value is double d) amount = d;
@@ -23,13 +26,15 @@ public class CurrencyConverter : IValueConverter
         else if (value is decimal dec) amount = (double)dec;
         else if (double.TryParse(value.ToString(), NumberStyles.Any, CultureInfo.InvariantCulture, out var parsed)) amount = parsed;
 
+        string? code = null;
         var symbol = parameter as string;
         if (string.IsNullOrWhiteSpace(symbol))
         {
             try
             {
                 var settingsService = App.GetService<TheRichScript_WinUI.Services.ISettingsService>();
-                symbol = settingsService?.Settings?.CurrencySymbol ?? "₹";
+                code = settingsService.Settings.PreferredCurrency;
+                symbol = CountryCurrencyData.GetCurrencySymbol(code);
             }
             catch
             {
@@ -37,7 +42,7 @@ public class CurrencyConverter : IValueConverter
             }
         }
 
-        return $"{symbol} {amount:N2}";
+        return string.Concat(symbol, Compact ? "" : " ", CountryCurrencyData.FormatAmount(amount, code));
     }
 
     public object ConvertBack(object value, Type targetType, object parameter, string language)

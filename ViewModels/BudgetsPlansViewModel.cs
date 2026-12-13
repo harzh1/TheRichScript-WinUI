@@ -73,12 +73,25 @@ public partial class BudgetsPlansViewModel : ObservableObject
         _fxRateService = fxRateService;
 
         CurrencySymbol = _settingsService.Settings.CurrencySymbol;
-        _settingsService.CurrencyChanged += _ =>
-        {
-            CurrencySymbol = _settingsService.Settings.CurrencySymbol;
-            ApplyCachedData();
-        };
+    }
+
+    public void Attach()
+    {
+        _settingsService.CurrencyChanged += OnCurrencyChanged;
         _dataCacheService.DataUpdated += OnDataUpdated;
+        OnCurrencyChanged(_settingsService.Settings.PreferredCurrency);
+    }
+
+    public void Detach()
+    {
+        _settingsService.CurrencyChanged -= OnCurrencyChanged;
+        _dataCacheService.DataUpdated -= OnDataUpdated;
+    }
+
+    private void OnCurrencyChanged(string _)
+    {
+        CurrencySymbol = _settingsService.Settings.CurrencySymbol;
+        ApplyCachedData();
     }
 
     private void OnDataUpdated(DataCacheType types)
@@ -89,8 +102,18 @@ public partial class BudgetsPlansViewModel : ObservableObject
         }
     }
 
+    private (List<PlannedExpense>? Plans, List<Asset>? Assets, string? Currency) _applied;
+
     private void ApplyCachedData()
     {
+        // The cache replaces each list on refresh. Attach, Loaded and DataUpdated
+        // can all observe the same snapshot during a single navigation.
+        var snapshot = (_dataCacheService.CachedPlans,
+            _dataCacheService.CachedAssets,
+            _settingsService.Settings.PreferredCurrency);
+        if (_applied == snapshot) return;
+        _applied = snapshot;
+
         var plans = _dataCacheService.CachedPlans;
         if (plans != null)
         {
@@ -156,7 +179,7 @@ public partial class BudgetsPlansViewModel : ObservableObject
             NetRecurringCashflow = recInc - subTotal;
             ActiveSubscriptionsCount = Subscriptions.Count;
             ActiveRecurringPlansCount = RecurringPlans.Count;
-            ActivePlansCount = Subscriptions.Count + RecurringPlans.Count + ManualPlans.Count;
+            ActivePlansCount = Subscriptions.Count + RecurringPlans.Count;
         }
     }
 

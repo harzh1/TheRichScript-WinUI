@@ -6,11 +6,6 @@ using System.Linq;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using LiveChartsCore;
-using LiveChartsCore.Defaults;
-using LiveChartsCore.SkiaSharpView;
-using LiveChartsCore.SkiaSharpView.Painting;
-using SkiaSharp;
 using TheRichScript_WinUI.Models;
 using TheRichScript_WinUI.Services;
 
@@ -65,13 +60,7 @@ public partial class AnalyticsViewModel : ObservableObject
     private string formattedSelectedMonth = DateTime.Now.ToString("MMMM yyyy");
 
     [ObservableProperty]
-    private double savingsRate;
-
-    [ObservableProperty]
-    private string formattedSavingsRate = "0.0%";
-
-    [ObservableProperty]
-    private string formattedTotalExpense = "₹ 0.00";
+    private string formattedTotalExpense = "";
 
     [ObservableProperty]
     private string dailySpendingSubtitle = string.Empty;
@@ -86,28 +75,19 @@ public partial class AnalyticsViewModel : ObservableObject
     private bool hasCategoryData;
 
     [ObservableProperty]
-    private bool hasGoalsData;
+    private MonthlyTrendItem? previousMonth;
 
-    // Smooth cubic easing for charts
-    [ObservableProperty]
-    private Func<float, float> chartEasing = EasingFunctions.CubicOut;
-
-    // ── LiveCharts2 Series & Axes ─────────────────────────────────────
+    public sealed record SpendingSeries(string Name, Microsoft.UI.Xaml.Media.Brush Color, double[] Values);
 
     [ObservableProperty]
-    private ISeries[] dailySpendingSeries = [];
+    private SpendingSeries[] dailySpendingSeries = [];
 
     [ObservableProperty]
-    private LiveChartsCore.Kernel.Sketches.ICartesianAxis[] dailySpendingXAxes = [];
+    private string[] spendingDays = [];
 
     [ObservableProperty]
-    private LiveChartsCore.Kernel.Sketches.ICartesianAxis[] dailySpendingYAxes = [];
+    private CategorySpendingSummary[] categoryChartItems = [];
 
-    [ObservableProperty]
-    private ISeries[] categoryPieSeries = [];
-
-    [ObservableProperty]
-    private ObservableCollection<GoalProgressItem> goalsProgress = new();
 
     public AnalyticsViewModel(
         IAnalyticsService analyticsService,
@@ -121,8 +101,24 @@ public partial class AnalyticsViewModel : ObservableObject
         _dataCacheService = dataCacheService;
 
         CurrencySymbol = _settingsService.Settings.CurrencySymbol;
-        _settingsService.CurrencyChanged += _ => CurrencySymbol = _settingsService.Settings.CurrencySymbol;
+    }
+
+    public void Attach()
+    {
+        _settingsService.CurrencyChanged += OnCurrencyChanged;
         _dataCacheService.DataUpdated += OnDataUpdated;
+        OnCurrencyChanged(_settingsService.Settings.PreferredCurrency);
+    }
+
+    public void Detach()
+    {
+        _settingsService.CurrencyChanged -= OnCurrencyChanged;
+        _dataCacheService.DataUpdated -= OnDataUpdated;
+    }
+
+    private void OnCurrencyChanged(string _)
+    {
+        CurrencySymbol = _settingsService.Settings.CurrencySymbol;
     }
 
     private void OnDataUpdated(DataCacheType types)
@@ -187,28 +183,45 @@ public partial class AnalyticsViewModel : ObservableObject
     [RelayCommand]
     public void SelectAllCategoryFilters()
     {
-        foreach (var filter in DailyCategoryFilters)
-        {
-            filter.IsSelected = true;
-        }
-        RebuildDailySpendingSeries();
+        SetCategoryFilters(selectAll: true);
     }
 
     [RelayCommand]
     public void ResetCategoryFilters()
     {
-        foreach (var filter in DailyCategoryFilters)
+        SetCategoryFilters(selectAll: false);
+    }
+
+    private bool _updatingFilters;
+
+    private void SetCategoryFilters(bool selectAll)
+    {
+        _updatingFilters = true;
+        try
         {
-            filter.IsSelected = filter.IsTotal;
+            foreach (var filter in DailyCategoryFilters)
+                filter.IsSelected = selectAll || filter.IsTotal;
         }
+        finally { _updatingFilters = false; }
         RebuildDailySpendingSeries();
     }
 
     // ── Data Loading ──────────────────────────────────────────────────
 
+    private int _requestVersion;
+    private DateTimeOffset _displayedMonth = DateTimeOffset.Now;
+    private bool _restoringMonth;
+
+    [RelayCommand]
+    public Task RefreshAsync() => IsCurrentMonthSelected()
+        ? _dataCacheService.RevalidateAsync(DataCacheType.Analytics, force: true)
+        : LoadAnalyticsDataAsync();
+
     [RelayCommand]
     public async Task LoadAnalyticsDataAsync()
     {
+        if (_restoringMonth) return;
+        int version = ++_requestVersion;
         if (IsCurrentMonthSelected() && _dataCacheService.CachedAnalytics != null)
         {
             ApplyAnalyticsSummary(_dataCacheService.CachedAnalytics);
@@ -217,69 +230,87 @@ public partial class AnalyticsViewModel : ObservableObject
             return;
         }
 
-        if (IsLoading) return;
         IsLoading = true;
 
         try
         {
-            var monthQuery = SelectedMonth.ToString("yyyy-MM");
+            var monthQuery = SelectedMonth.ToString("yyyy-MM", System.Globalization.CultureInfo.InvariantCulture);
             var response = await _analyticsService.GetAnalyticsSummaryAsync(monthQuery);
-
+            if (version != _requestVersion) return;
             if (response.Success && response.Data != null)
             {
                 ApplyAnalyticsSummary(response.Data);
+                if (PreviousMonth == null && !IsCurrentMonthSelected() && SelectedMonth.Year > 1)
+                {
+                    // The API's six trend points end at the current month, even for older reports.
+                    var prior = SelectedMonth.AddMonths(-1);
+                    var comparison = await _analyticsService.GetAnalyticsSummaryAsync(
+                        prior.ToString("yyyy-MM", System.Globalization.CultureInfo.InvariantCulture));
+                    if (version == _requestVersion && comparison.Success && comparison.Data is { } previous
+                        && previous.Currency == response.Data.Currency)
+                        PreviousMonth = new MonthlyTrendItem { Label = prior.ToString("MMM"), Income = previous.MonthIncome, Expense = previous.MonthExpense };
+                }
+            }
+            else
+            {
+                await ReportLoadErrorAsync(response.Error ?? "Unable to load this month.");
             }
         }
         catch (Exception ex)
         {
-            await _dialogService.ShowErrorAsync(ex.Message, "Error loading analytics");
+            if (version == _requestVersion) await ReportLoadErrorAsync(ex.Message);
         }
         finally
         {
-            IsLoading = false;
+            if (version == _requestVersion) IsLoading = false;
         }
+    }
+
+    private async Task ReportLoadErrorAsync(string message)
+    {
+        // Restore the label without firing another request for the previous month.
+        _restoringMonth = true;
+        try { SelectedMonth = _displayedMonth; }
+        finally { _restoringMonth = false; }
+        await _dialogService.ShowErrorAsync(message, "Error loading analytics");
     }
 
     // ── Apply Data to Charts & UI ─────────────────────────────────────
 
     private void ApplyAnalyticsSummary(AnalyticsSummary data)
     {
+        _displayedMonth = SelectedMonth;
+        if (ReferenceEquals(AnalyticsData, data))
+        {
+            return;
+        }
+        var today = DateTime.Today;
+        var monthsAgo = (today.Year - SelectedMonth.Year) * 12 + today.Month - SelectedMonth.Month;
+        int previousIndex = data.MonthlyTrends.Count - 2 - monthsAgo;
+        PreviousMonth = previousIndex >= 0 && previousIndex < data.MonthlyTrends.Count ? data.MonthlyTrends[previousIndex] : null;
         AnalyticsData = data;
         if (!string.IsNullOrWhiteSpace(data.Currency))
         {
             CurrencySymbol = CountryCurrencyData.GetCurrencySymbol(data.Currency);
         }
 
-        // Savings Rate & Total Expense
-        if (AnalyticsData.MonthIncome > 0)
-        {
-            SavingsRate = Math.Max(0, (AnalyticsData.MonthNetSavings / AnalyticsData.MonthIncome) * 100.0);
-            FormattedSavingsRate = $"{SavingsRate:0.0}%";
-        }
-        else
-        {
-            SavingsRate = 0;
-            FormattedSavingsRate = "0.0%";
-        }
-
-        FormattedTotalExpense = $"{CurrencySymbol} {AnalyticsData.MonthExpense:N2}";
+        FormattedTotalExpense = CurrencySymbol + CountryCurrencyData.FormatAmount(data.MonthExpense, data.Currency);
 
         // Build charts & components
-        BuildCategoryBreakdownAndDonut(data);
+        BuildCategoryBreakdown(data);
         BuildDailySpendingChart(data);
-        LoadGoalsProgress();
     }
 
-    // ── Category Breakdown & Donut Chart ──────────────────────────────
+    // ── Category Breakdown ──────────────────────────────
 
-    private void BuildCategoryBreakdownAndDonut(AnalyticsSummary data)
+    private void BuildCategoryBreakdown(AnalyticsSummary data)
     {
         CategoryBreakdown.Clear();
 
         if (data.ExpensesByCategory == null || data.ExpensesByCategory.Count == 0)
         {
             HasCategoryData = false;
-            CategoryPieSeries = [];
+            CategoryChartItems = [];
             return;
         }
 
@@ -291,19 +322,16 @@ public partial class AnalyticsViewModel : ObservableObject
         if (ordered.Count == 0)
         {
             HasCategoryData = false;
-            CategoryPieSeries = [];
+            CategoryChartItems = [];
             return;
         }
 
         HasCategoryData = true;
         double totalMonthly = ordered.Sum(kv => kv.Value.Monthly);
 
-        var seriesList = new List<ISeries>();
-
         for (int i = 0; i < ordered.Count; i++)
         {
             var hex = CategoryHexPalette[i % CategoryHexPalette.Length];
-            var skColor = SKColor.Parse(hex);
             var brush = HexToBrush(hex);
             var item = ordered[i];
 
@@ -316,28 +344,20 @@ public partial class AnalyticsViewModel : ObservableObject
                 ColorHex = hex,
                 ColorBrush = brush,
             });
-
-            seriesList.Add(new PieSeries<double>
-            {
-                Values = [item.Value.Monthly],
-                Name = item.Key,
-                Fill = new SolidColorPaint(skColor),
-                InnerRadius = 65,
-                HoverPushout = 4,
-                DataLabelsPaint = null,
-            });
         }
 
-        CategoryPieSeries = seriesList.ToArray();
+        CategoryChartItems = CategoryBreakdown.Take(6).ToArray();
     }
 
     // ── Daily Spending Area Chart & Category Multi-Series ─────────────
 
     private void BuildDailySpendingChart(AnalyticsSummary data)
     {
-        if (data.MonthDailySpending == null || data.MonthDailySpending.Count == 0)
+        if (data.MonthDailySpending == null || !data.MonthDailySpending.Any(d => d.Expense != 0))
         {
             HasDailySpending = false;
+            SelectedSeriesSummary = "No expenses";
+            SpendingDays = [];
             DailySpendingSeries = [];
             DailySpendingSubtitle = string.Empty;
             DailyCategoryFilters.Clear();
@@ -346,15 +366,22 @@ public partial class AnalyticsViewModel : ObservableObject
 
         HasDailySpending = true;
 
-        var labels = data.MonthDailySpending.Select(d => d.Label).ToArray();
+        // The API pads the entire month with zeroes. Keep any actual future-dated
+        // transactions, but don't plot blank future days or include them in the average.
+        int dayCount = data.MonthDailySpending.Count;
+        if (IsCurrentMonthSelected())
+        {
+            int lastExpense = data.MonthDailySpending.FindLastIndex(d => d.Expense != 0) + 1;
+            dayCount = Math.Min(dayCount, Math.Max(DateTime.Today.Day, lastExpense));
+        }
+        SpendingDays = data.MonthDailySpending.Take(dayCount).Select(d => d.Label).ToArray();
 
         // Calculate peak day and daily average for subtitle
         double maxExpense = 0;
         string peakDay = "1";
         double totalExpense = 0;
-        int activeDays = 0;
 
-        for (int i = 0; i < data.MonthDailySpending.Count; i++)
+        for (int i = 0; i < dayCount; i++)
         {
             var item = data.MonthDailySpending[i];
             totalExpense += item.Expense;
@@ -363,51 +390,27 @@ public partial class AnalyticsViewModel : ObservableObject
                 maxExpense = item.Expense;
                 peakDay = item.Label;
             }
-            if (item.Expense > 0) activeDays++;
         }
 
-        double dailyAvg = data.MonthDailySpending.Count > 0 ? totalExpense / data.MonthDailySpending.Count : 0;
-        DailySpendingSubtitle = $"Daily Avg: {CurrencySymbol}{dailyAvg:N0} • Peak: Day {peakDay} ({CurrencySymbol}{maxExpense:N0})";
-
-        // Setup Axes
-        DailySpendingXAxes =
-        [
-            new Axis
-            {
-                Labels = labels,
-                LabelsRotation = 0,
-                TextSize = 11,
-                LabelsPaint = new SolidColorPaint(SKColor.Parse("#9CA3AF")),
-                ForceStepToMin = true,
-                MinStep = Math.Max(1, labels.Length / 8),
-                SeparatorsPaint = null,
-                TicksPaint = null,
-                SubticksPaint = null,
-            }
-        ];
-
-        DailySpendingYAxes =
-        [
-            new Axis
-            {
-                TextSize = 11,
-                LabelsPaint = new SolidColorPaint(SKColor.Parse("#9CA3AF")),
-                Labeler = val => FormatCurrencyShort(val),
-                MinLimit = 0,
-                SeparatorsPaint = new SolidColorPaint(new SKColor(255, 255, 255, 14), 1f),
-                TicksPaint = null,
-                SubticksPaint = null,
-            }
-        ];
+        double dailyAvg = totalExpense / dayCount;
+        int decimals = CountryCurrencyData.FindCurrency(data.Currency)?.Decimals ?? 2;
+        string Format(double value) => CurrencySymbol + value.ToString($"N{decimals}");
+        DailySpendingSubtitle = $"Avg {Format(dailyAvg)}/day  ·  Peak {Format(maxExpense)} on day {peakDay}";
+        if (IsCurrentMonthSelected())
+        {
+            var today = DateTime.Today;
+            var estimate = dailyAvg * DateTime.DaysInMonth(today.Year, today.Month);
+            DailySpendingSubtitle += $"  ·  Est. month-end {Format(estimate)}";
+        }
 
         // Build Category Filter items
         DailyCategoryFilters.Clear();
 
         var totalFilter = new DailySpendingCategoryFilter
         {
-            Name = "Total Expenses",
-            ColorHex = "#F43F5E",
-            ColorBrush = HexToBrush("#F43F5E"),
+            Name = "All expenses",
+            ColorHex = "#DB682B",
+            ColorBrush = HexToBrush("#DB682B"),
             IsTotal = true,
             IsSelected = true,
         };
@@ -420,6 +423,7 @@ public partial class AnalyticsViewModel : ObservableObject
             int colorIdx = 0;
             foreach (var (catName, catData) in data.ExpensesByCategory.OrderByDescending(kv => kv.Value.Monthly))
             {
+                if (catData.Monthly <= 0) continue;
                 var hex = CategoryHexPalette[colorIdx % CategoryHexPalette.Length];
                 colorIdx++;
 
@@ -441,7 +445,7 @@ public partial class AnalyticsViewModel : ObservableObject
 
     private void OnFilterPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName == nameof(DailySpendingCategoryFilter.IsSelected))
+        if (!_updatingFilters && e.PropertyName == nameof(DailySpendingCategoryFilter.IsSelected))
         {
             RebuildDailySpendingSeries();
         }
@@ -473,76 +477,28 @@ public partial class AnalyticsViewModel : ObservableObject
             SelectedSeriesSummary = $"{selectedFilters.Count} Series Active";
         }
 
-        var seriesList = new List<ISeries>();
+        var seriesList = new List<SpendingSeries>();
 
         foreach (var filter in selectedFilters)
         {
-            var skColor = SKColor.Parse(filter.ColorHex);
             double[] values;
 
             if (filter.IsTotal)
             {
-                values = AnalyticsData.MonthDailySpending.Select(d => d.Expense).ToArray();
+                values = AnalyticsData.MonthDailySpending.Take(SpendingDays.Length).Select(d => d.Expense).ToArray();
             }
             else
             {
-                values = AnalyticsData.MonthDailySpending.Select(d => d.GetCategoryExpense(filter.Name)).ToArray();
+                values = AnalyticsData.MonthDailySpending.Take(SpendingDays.Length).Select(d => d.GetCategoryExpense(filter.Name)).ToArray();
             }
 
-            seriesList.Add(new LineSeries<double>
-            {
-                Values = values,
-                Name = filter.Name,
-                Fill = new LinearGradientPaint(
-                    [skColor.WithAlpha(35), skColor.WithAlpha(0)],
-                    new SKPoint(0.5f, 0),
-                    new SKPoint(0.5f, 1)),
-                Stroke = new SolidColorPaint(skColor, 2.3f),
-                GeometrySize = 4,
-                GeometryFill = new SolidColorPaint(skColor),
-                GeometryStroke = new SolidColorPaint(SKColor.Parse("#202020"), 1.5f),
-                LineSmoothness = 0.45,
-            });
+            seriesList.Add(new SpendingSeries(filter.Name, filter.ColorBrush, values));
         }
 
         DailySpendingSeries = seriesList.ToArray();
     }
 
-    // ── Goals Progress ────────────────────────────────────────────────
-
-    private void LoadGoalsProgress()
-    {
-        GoalsProgress.Clear();
-        var goals = _dataCacheService.CachedGoals;
-        if (goals == null || goals.Count == 0)
-        {
-            HasGoalsData = false;
-            return;
-        }
-
-        foreach (var goal in goals.Where(g => !g.IsCompleted).OrderByDescending(g => g.ProgressPercentage))
-        {
-            GoalsProgress.Add(new GoalProgressItem
-            {
-                Name = goal.Name,
-                CurrentAmount = goal.CurrentAmount,
-                TargetAmount = goal.TargetAmount,
-                ProgressPercentage = goal.ProgressPercentage,
-                RemainingAmount = goal.RemainingAmount,
-            });
-        }
-
-        HasGoalsData = GoalsProgress.Count > 0;
-    }
-
     // ── Helpers ───────────────────────────────────────────────────────
-
-    private string FormatCurrencyShort(double value)
-    {
-        if (value >= 100000) return $"{CurrencySymbol}{value / 100000:0.#}L";
-        if (value >= 1000) return $"{CurrencySymbol}{value / 1000:0.#}K";
-        return $"{CurrencySymbol}{value:0}";
-    }
 
     private static Microsoft.UI.Xaml.Media.SolidColorBrush HexToBrush(string hex)
     {

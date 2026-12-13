@@ -14,9 +14,6 @@
                                   TintColor="#1C1C1E"
                                   TintOpacity="0.75"
                                   FallbackColor="#1C1C1E" />
-                    <Color x:Key="GoalCardFallbackStart">#1E293B</Color>
-                    <Color x:Key="GoalCardFallbackEnd">#0F172A</Color>
-                    <SolidColorBrush x:Key="GoalCardFallbackIcon" Color="#334155" />
                     <SolidColorBrush x:Key="GoalCardGlassButtonBg" Color="#66000000" />
                 </ResourceDictionary>
                 <ResourceDictionary x:Key="Light">
@@ -24,9 +21,6 @@
                                   TintColor="#F8F9FA"
                                   TintOpacity="0.75"
                                   FallbackColor="#F8F9FA" />
-                    <Color x:Key="GoalCardFallbackStart">#E2E8F0</Color>
-                    <Color x:Key="GoalCardFallbackEnd">#CBD5E1</Color>
-                    <SolidColorBrush x:Key="GoalCardFallbackIcon" Color="#94A3B8" />
                     <SolidColorBrush x:Key="GoalCardGlassButtonBg" Color="#55000000" />
                 </ResourceDictionary>
                 <ResourceDictionary x:Key="Default">
@@ -34,9 +28,6 @@
                                   TintColor="#1C1C1E"
                                   TintOpacity="0.75"
                                   FallbackColor="#1C1C1E" />
-                    <Color x:Key="GoalCardFallbackStart">#1E293B</Color>
-                    <Color x:Key="GoalCardFallbackEnd">#0F172A</Color>
-                    <SolidColorBrush x:Key="GoalCardFallbackIcon" Color="#334155" />
                     <SolidColorBrush x:Key="GoalCardGlassButtonBg" Color="#66000000" />
                 </ResourceDictionary>
             </ResourceDictionary.ThemeDictionaries>
@@ -52,19 +43,6 @@
 
             <!-- 1. Top Section: 16:9 Media Banner with Smooth Sliding Carousel -->
             <Grid x:Name="ImageContainer" Grid.Row="0">
-                <!-- Fallback Gradient when Goal has NO image -->
-                <Grid x:Name="FallbackBackgroundGrid" Visibility="Collapsed">
-                    <Border CornerRadius="8,8,0,0">
-                        <Border.Background>
-                            <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
-                                <GradientStop Color="{ThemeResource GoalCardFallbackStart}" Offset="0.0" />
-                                <GradientStop Color="{ThemeResource GoalCardFallbackEnd}" Offset="1.0" />
-                            </LinearGradientBrush>
-                        </Border.Background>
-                    </Border>
-                    <FontIcon Glyph="&#xE706;" FontSize="38" Foreground="{ThemeResource GoalCardFallbackIcon}" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                </Grid>
-
                 <!-- Full 16:9 Image Sliding Viewport -->
                 <Border CornerRadius="8,8,0,0" HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
                     <Grid x:Name="SlideshowViewport" HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
@@ -92,21 +70,6 @@
                             <GradientStop Color="#00000000" Offset="1.0" />
                         </LinearGradientBrush>
                     </Border.Background>
-                </Border>
-
-                <!-- Top-Left Completed Badge (visible only when completed) -->
-                <Border x:Name="CompletedBadge"
-                        Background="{StaticResource IncomeGreenBrush}"
-                        CornerRadius="4"
-                        Padding="6,3"
-                        Margin="8,8,0,0"
-                        HorizontalAlignment="Left"
-                        VerticalAlignment="Top"
-                        Visibility="Collapsed">
-                    <StackPanel Orientation="Horizontal" Spacing="3">
-                        <FontIcon Glyph="&#xE73E;" FontSize="9" Foreground="White" />
-                        <TextBlock Text="Completed" FontSize="10" FontWeight="SemiBold" Foreground="White" />
-                    </StackPanel>
                 </Border>
 
                 <!-- Slideshow Carousel Indicators -->
@@ -143,6 +106,19 @@
                                        Foreground="{ThemeResource TextFillColorPrimaryBrush}"
                                        TextTrimming="CharacterEllipsis"
                                        VerticalAlignment="Center" />
+                            <Border x:Name="CompletedBadge"
+                                    Background="{StaticResource IncomeGreenBrush}"
+                                    CornerRadius="4"
+                                    Padding="6,3"
+                                    Margin="0"
+                                    HorizontalAlignment="Left"
+                                    VerticalAlignment="Center"
+                                    Visibility="Collapsed">
+                                <StackPanel Orientation="Horizontal" Spacing="3">
+                                    <FontIcon Glyph="&#xE73E;" FontSize="9" Foreground="White" />
+                                    <TextBlock Text="Completed" FontSize="10" FontWeight="SemiBold" Foreground="White" />
+                                </StackPanel>
+                            </Border>
                             <Border x:Name="PinnedBadge"
                                     Background="{ThemeResource AccentFillColorDefaultBrush}"
                                     CornerRadius="3"

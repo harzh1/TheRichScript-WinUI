@@ -18,16 +18,37 @@ public sealed partial class DashboardPage : Page
 
     public DashboardPage()
     {
+        NavigationCacheMode = Microsoft.UI.Xaml.Navigation.NavigationCacheMode.Enabled;
         InitializeComponent();
         ViewModel = App.GetService<DashboardViewModel>();
         DataContext = ViewModel;
+        Metrics.Configure(ViewModel);
+        Unloaded += (_, _) =>
+        {
+            ViewModel.PropertyChanged -= OnDataChanged;
+            ViewModel.Detach();
+        };
 
         Loaded += DashboardPage_Loaded;
     }
 
     private async void DashboardPage_Loaded(object sender, RoutedEventArgs e)
     {
+        ViewModel.Attach();
+        ViewModel.PropertyChanged += OnDataChanged;
         await ViewModel.LoadDashboardDataAsync();
+        if (IsLoaded) UpdateSummary();
+    }
+
+    private void OnDataChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(DashboardViewModel.Analytics)) UpdateSummary();
+    }
+
+    private void UpdateSummary()
+    {
+        Metrics.Show(ViewModel.Analytics);
+        Trends.SetData(ViewModel.Analytics);
     }
 
     private async void QuickAddTransaction_Click(object sender, RoutedEventArgs e)
@@ -126,180 +147,49 @@ public sealed partial class DashboardPage : Page
         }
     }
 
-    private async void QuickAddAsset_Click(object sender, RoutedEventArgs e)
+    private void QuickFlyout_Opening(object sender, object e)
     {
-        if (_isDialogOpen) return;
-        _isDialogOpen = true;
-
-        try
-        {
-            var dataCache = App.GetService<IDataCacheService>();
-            var assetService = App.GetService<IAssetService>();
-            var dialogService = App.GetService<IDialogService>();
-            var busy = App.GetService<IBusyIndicatorService>();
-
-            List<string> types = dataCache?.CachedAssetTypes ?? (await assetService.GetAssetTypesAsync()).Data ?? new();
-
-            var dialog = new AddAssetDialog(types)
-            {
-                XamlRoot = this.XamlRoot
-            };
-
-            var result = await dialog.ShowAsync();
-            if (result == ContentDialogResult.Primary && dialog.Result != null)
-            {
-                using (busy?.BeginBusy("Adding asset account..."))
-                {
-                    var createResp = await assetService.CreateAssetAsync(dialog.Result);
-                    if (createResp.Success)
-                    {
-                        dataCache?.Invalidate(DataCacheType.Assets | DataCacheType.Analytics);
-                        await ViewModel.LoadDashboardDataAsync();
-                    }
-                    else
-                    {
-                        await dialogService.ShowErrorAsync(createResp.Error ?? "Failed to add asset.");
-                    }
-                }
-            }
-        }
-        catch { }
-        finally
-        {
-            _isDialogOpen = false;
-        }
+        QuickAccount.ItemsSource = ViewModel.AvailableAssets;
+        TemplatePicker.ItemsSource = ViewModel.QuickAddTemplates;
+        TemplatePicker.SelectedIndex = ViewModel.QuickAddTemplates.Count > 0 ? 0 : -1;
+        PopulateTemplate();
     }
 
-    private async void NewQuickAddTemplate_Click(object sender, RoutedEventArgs e)
+    private void TemplateChanged(object sender, SelectionChangedEventArgs e) => PopulateTemplate();
+
+    private void PopulateTemplate()
     {
-        if (_isDialogOpen) return;
-        _isDialogOpen = true;
-
-        try
-        {
-            var dataCache = App.GetService<IDataCacheService>();
-            var planService = App.GetService<IPlanService>();
-            var dialogService = App.GetService<IDialogService>();
-            var busy = App.GetService<IBusyIndicatorService>();
-
-            List<Asset> assets = dataCache?.CachedAssets ?? (await App.GetService<IAssetService>().GetAssetsAsync()).Data ?? new();
-            List<string> cats = dataCache?.CachedCategories?.Select(c => c.Name).ToList() ?? (await App.GetService<ICategoryService>().GetCategoriesAsync()).Data?.Select(c => c.Name).ToList() ?? new();
-
-            var dialog = new AddPlanDialog(assets, cats, defaultType: "MANUAL")
-            {
-                XamlRoot = this.XamlRoot
-            };
-
-            var result = await dialog.ShowAsync();
-            if (result == ContentDialogResult.Primary && dialog.Result != null)
-            {
-                using (busy?.BeginBusy("Creating Quick Add template..."))
-                {
-                    var resp = await planService.CreatePlanAsync(dialog.Result);
-                    if (resp.Success)
-                    {
-                        dataCache?.Invalidate(DataCacheType.Plans);
-                        await ViewModel.LoadDashboardDataAsync();
-                    }
-                    else
-                    {
-                        await dialogService.ShowErrorAsync(resp.Error ?? "Failed to create Quick Add template.");
-                    }
-                }
-            }
-        }
-        catch { }
-        finally
-        {
-            _isDialogOpen = false;
-        }
+        var template = TemplatePicker.SelectedItem as PlannedExpense;
+        LogButton.IsEnabled = template != null;
+        QuickHint.Text = template == null ? "Create a template in Transactions to get started." :
+            $"{(template.IsIncome ? "Income" : "Expense")} · {template.Category}";
+        QuickAmount.Value = template?.Amount ?? double.NaN;
+        QuickAccount.SelectedItem = ViewModel.AvailableAssets.FirstOrDefault(a => a.Id == template?.AssetId);
     }
 
-    private async void EditQuickAddTemplate_Click(object sender, RoutedEventArgs e)
+    private void OpenTemplates_Click(object sender, RoutedEventArgs e)
     {
-        if (_isDialogOpen) return;
-
-        if ((sender as FrameworkElement)?.Tag is PlannedExpense plan)
-        {
-            _isDialogOpen = true;
-            try
-            {
-                var dataCache = App.GetService<IDataCacheService>();
-                var planService = App.GetService<IPlanService>();
-                var dialogService = App.GetService<IDialogService>();
-                var busy = App.GetService<IBusyIndicatorService>();
-
-                List<Asset> assets = dataCache?.CachedAssets ?? (await App.GetService<IAssetService>().GetAssetsAsync()).Data ?? new();
-                List<string> cats = dataCache?.CachedCategories?.Select(c => c.Name).ToList() ?? (await App.GetService<ICategoryService>().GetCategoriesAsync()).Data?.Select(c => c.Name).ToList() ?? new();
-
-                var dialog = new AddPlanDialog(assets, cats, defaultType: "MANUAL", existingPlan: plan)
-                {
-                    XamlRoot = this.XamlRoot
-                };
-
-                var result = await dialog.ShowAsync();
-                if (result == ContentDialogResult.Primary && dialog.Result != null)
-                {
-                    using (busy?.BeginBusy("Updating Quick Add template..."))
-                    {
-                        var updateReq = new UpdatePlanRequest
-                        {
-                            Name = dialog.Result.Name,
-                            Amount = dialog.Result.Amount,
-                            Category = dialog.Result.Category,
-                            AssetId = dialog.Result.AssetId,
-                            TxType = dialog.Result.TxType
-                        };
-
-                        var resp = await planService.UpdatePlanAsync(plan.Id, updateReq);
-                        if (resp.Success)
-                        {
-                            dataCache?.Invalidate(DataCacheType.Plans);
-                            await ViewModel.LoadDashboardDataAsync();
-                        }
-                        else
-                        {
-                            await dialogService.ShowErrorAsync(resp.Error ?? "Failed to update template.");
-                        }
-                    }
-                }
-            }
-            catch { }
-            finally
-            {
-                _isDialogOpen = false;
-            }
-        }
-    }
-
-    private async void DeleteQuickAddTemplate_Click(object sender, RoutedEventArgs e)
-    {
-        if ((sender as FrameworkElement)?.Tag is PlannedExpense plan)
-        {
-            await ViewModel.DeleteQuickAddTemplateAsync(plan);
-        }
+        QuickFlyout.Hide();
+        App.GetService<INavigationService>().NavigateTo(typeof(TemplatesPage));
     }
 
     private async void LogQuickAdd_Click(object sender, RoutedEventArgs e)
     {
-        if (sender is Button btn && btn.Tag is PlannedExpense plan)
+        if (_isDialogOpen || TemplatePicker.SelectedItem is not PlannedExpense template) return;
+        if (!double.IsFinite(QuickAmount.Value) || QuickAmount.Value <= 0 || QuickAccount.SelectedItem is not Asset account)
         {
-            if (btn.Parent is StackPanel panel)
-            {
-                var numBox = panel.FindName("QuickAddAmountBox") as NumberBox;
-                if (numBox != null && !double.IsNaN(numBox.Value) && numBox.Value > 0)
-                {
-                    plan.Amount = numBox.Value;
-                }
-
-                var assetCmb = panel.FindName("QuickAddAssetComboBox") as ComboBox;
-                if (assetCmb?.SelectedValue is string selectedAssetId && !string.IsNullOrEmpty(selectedAssetId))
-                {
-                    plan.AssetId = selectedAssetId;
-                }
-            }
-
-            await ViewModel.LogQuickAddTransactionAsync(plan);
+            QuickHint.Text = "Enter a positive amount and choose an account.";
+            return;
         }
+        // Overrides are for this entry only. Never edit the cached template.
+        var entry = new PlannedExpense
+        {
+            Name = template.Name, Category = template.Category, TxType = template.TxType,
+            Amount = QuickAmount.Value, AssetId = account.Id
+        };
+        _isDialogOpen = true;
+        QuickFlyout.Hide();
+        try { await ViewModel.LogQuickAddTransactionAsync(entry); }
+        finally { _isDialogOpen = false; }
     }
 }

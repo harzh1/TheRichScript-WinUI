@@ -35,6 +35,14 @@ public partial class CategoriesViewModel : ObservableObject
     [ObservableProperty]
     private double currentMonthSpending;
 
+    public double BudgetUsage => TotalMonthlyBudgetCap > 0 ? CurrentMonthSpending / TotalMonthlyBudgetCap * 100 : 0;
+    public double RemainingBudget => TotalMonthlyBudgetCap - CurrentMonthSpending;
+    public bool HasBudgetData => _applied.Categories != null && _applied.Analytics != null;
+    public IReadOnlyList<Category> MonthlyBudgets => Categories
+        .Where(category => category.HasMonthlyLimit)
+        .OrderByDescending(category => category.LimitPercentage)
+        .ToList();
+
     [ObservableProperty]
     private string currencySymbol = "₹";
 
@@ -54,8 +62,24 @@ public partial class CategoriesViewModel : ObservableObject
         _busyIndicatorService = busyIndicatorService;
 
         CurrencySymbol = _settingsService.Settings.CurrencySymbol;
-        _settingsService.CurrencyChanged += _ => CurrencySymbol = _settingsService.Settings.CurrencySymbol;
+    }
+
+    public void Attach()
+    {
+        _settingsService.CurrencyChanged += OnCurrencyChanged;
         _dataCacheService.DataUpdated += OnDataUpdated;
+        OnCurrencyChanged(_settingsService.Settings.PreferredCurrency);
+    }
+
+    public void Detach()
+    {
+        _settingsService.CurrencyChanged -= OnCurrencyChanged;
+        _dataCacheService.DataUpdated -= OnDataUpdated;
+    }
+
+    private void OnCurrencyChanged(string _)
+    {
+        CurrencySymbol = _settingsService.Settings.CurrencySymbol;
     }
 
     private void OnDataUpdated(DataCacheType types)
@@ -66,8 +90,18 @@ public partial class CategoriesViewModel : ObservableObject
         }
     }
 
+    private (List<Category>? Categories, AnalyticsSummary? Analytics, string? Currency) _applied;
+
     private void ApplyCachedData()
     {
+        // The cache replaces each list on refresh. Attach, Loaded and DataUpdated
+        // can all observe the same snapshot during a single navigation.
+        var snapshot = (_dataCacheService.CachedCategories,
+            _dataCacheService.CachedAnalytics,
+            _settingsService.Settings.PreferredCurrency);
+        if (_applied == snapshot) return;
+        _applied = snapshot;
+
         var catList = _dataCacheService.CachedCategories;
         if (catList != null)
         {
@@ -102,8 +136,15 @@ public partial class CategoriesViewModel : ObservableObject
             BudgetedCategoriesCount = budgetedCount;
             TotalMonthlyBudgetCap = budgetCap;
             CurrentMonthSpending = totalSpent;
+            OnPropertyChanged(nameof(RemainingBudget));
+            OnPropertyChanged(nameof(BudgetUsage));
+            OnPropertyChanged(nameof(MonthlyBudgets));
         }
+        OnPropertyChanged(nameof(HasBudgetData));
     }
+
+    [RelayCommand]
+    public Task RefreshAsync() => _dataCacheService.RevalidateAsync(DataCacheType.Categories | DataCacheType.Analytics, force: true);
 
     [RelayCommand]
     public async Task LoadCategoriesAsync()

@@ -1,0 +1,67 @@
+<UserControl
+    x:Class="TheRichScript_WinUI.Controls.MonthlyTrends"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:TheRichScript_WinUI.Controls"
+    xmlns:charts="using:Microsoft.UI.Xaml.Controls.Charts">
+    <StackPanel Spacing="9">
+        <Grid>
+            <StackPanel Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
+                <TextBlock Text="Recent trends" Style="{StaticResource SectionHeaderTextStyle}" FontSize="16" VerticalAlignment="Center"/>
+                <TextBlock x:Name="Period" Style="{StaticResource StatLabelTextStyle}" VerticalAlignment="Center"/>
+            </StackPanel>
+            <ComboBox x:Name="Range" SelectedIndex="1" SelectionChanged="RangeChanged"
+                      HorizontalAlignment="Right" FontSize="12" MinHeight="28" Padding="9,3,28,4"
+                      AutomationProperties.Name="Trend period">
+                <x:String>3 months</x:String>
+                <x:String>6 months</x:String>
+            </ComboBox>
+        </Grid>
+        <controls:StaggeredPanel DesiredColumnWidth="310" MaxColumns="2" ColumnSpacing="12" RowSpacing="12">
+            <Border Style="{StaticResource FluentCardStyle}" Padding="15,12">
+                <StackPanel Spacing="5">
+                    <Grid>
+                        <TextBlock Text="Cash flow" FontSize="15" FontWeight="SemiBold"/>
+                        <StackPanel Orientation="Horizontal" Spacing="6" HorizontalAlignment="Right" VerticalAlignment="Center">
+                            <Ellipse Width="8" Height="8" Fill="{StaticResource FlowIncomeBrush}"/>
+                            <TextBlock Text="Income" FontSize="11"/>
+                            <Ellipse Width="8" Height="8" Fill="{StaticResource FlowExpenseBrush}"/>
+                            <TextBlock Text="Expenses" FontSize="11"/>
+                        </StackPanel>
+                    </Grid>
+                    <TextBlock x:Name="FlowCaption" Style="{StaticResource StatLabelTextStyle}" TextTrimming="CharacterEllipsis"/>
+                    <Grid Height="146" Margin="0,5,0,0">
+                        <TextBlock x:Name="FlowEmpty" Text="No activity in this period" VerticalAlignment="Center"
+                                   HorizontalAlignment="Center" Style="{StaticResource StatLabelTextStyle}"/>
+                        <charts:Chart x:Name="FlowChart" Background="Transparent" BorderBrush="{ThemeResource ControlStrokeColorDefaultBrush}"
+                             Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                     AutomationProperties.Name="Monthly income and expenses"/>
+                    </Grid>
+                </StackPanel>
+            </Border>
+            <Border Style="{StaticResource FluentCardStyle}" Padding="15,12">
+                <StackPanel Spacing="5">
+                    <Grid>
+                        <TextBlock x:Name="NetTitle" Text="Net savings" FontSize="15" FontWeight="SemiBold"/>
+                        <StackPanel Orientation="Horizontal" Spacing="6" HorizontalAlignment="Right" VerticalAlignment="Center">
+                            <Ellipse Width="8" Height="8" Fill="{StaticResource FlowSavingsBrush}"/>
+                            <TextBlock x:Name="NetLegend" Text="Savings" FontSize="11"/>
+                        </StackPanel>
+                    </Grid>
+                    <TextBlock x:Name="NetCaption" Style="{StaticResource StatLabelTextStyle}" TextTrimming="CharacterEllipsis"/>
+                    <Grid Height="146" Margin="0,5,0,0">
+                        <TextBlock x:Name="NetEmpty" Text="No activity in this period" VerticalAlignment="Center"
+                                   HorizontalAlignment="Center" Style="{StaticResource StatLabelTextStyle}"/>
+                        <charts:Chart x:Name="NetChart" Background="Transparent" BorderBrush="{ThemeResource ControlStrokeColorDefaultBrush}"
+                             Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                     AutomationProperties.Name="Monthly net savings"/>
+                    </Grid>
+                </StackPanel>
+            </Border>
+        </controls:StaggeredPanel>
+        <Expander x:Name="CashDetails" Header="Monthly cash flow details" Visibility="Collapsed"
+                  HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Expanding="ExpandDetails">
+            <StackPanel x:Name="DetailRows" Spacing="8"/>
+        </Expander>
+    </StackPanel>
+</UserControl>

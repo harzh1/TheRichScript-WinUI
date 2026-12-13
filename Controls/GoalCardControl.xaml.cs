@@ -13,29 +13,21 @@ namespace TheRichScript_WinUI.Controls;
 
 public sealed partial class GoalCardControl : UserControl
 {
-    private static readonly Dictionary<string, BitmapImage> _imageCache = new(StringComparer.OrdinalIgnoreCase);
     private static readonly SolidColorBrush DotActiveBrush = new(Microsoft.UI.Colors.White);
     private static readonly SolidColorBrush DotInactiveBrush = new(Microsoft.UI.ColorHelper.FromArgb(128, 255, 255, 255));
 
-    public static BitmapImage? GetOrCreateBitmap(string? url)
+    private static BitmapImage? CreateBitmap(string? url)
     {
         if (string.IsNullOrWhiteSpace(url)) return null;
 
-        if (_imageCache.TryGetValue(url, out var cached))
-        {
-            return cached;
-        }
-
         try
         {
-            var bitmap = new BitmapImage
+            return new BitmapImage
             {
-                UriSource = new Uri(url),
-                DecodePixelType = DecodePixelType.Logical,
-                DecodePixelWidth = 530 // 2x retina display scaling for ~265px card width, saves memory & decodes instantly
+                DecodePixelType = DecodePixelType.Physical,
+                DecodePixelWidth = 640,
+                UriSource = new Uri(url)
             };
-            _imageCache[url] = bitmap;
-            return bitmap;
         }
         catch
         {
@@ -95,7 +87,7 @@ public sealed partial class GoalCardControl : UserControl
             {
                 oldObj.PropertyChanged -= control.OnGoalModelPropertyChanged;
             }
-            if (e.NewValue is System.ComponentModel.INotifyPropertyChanged newObj)
+            if (control.IsLoaded && e.NewValue is System.ComponentModel.INotifyPropertyChanged newObj)
             {
                 newObj.PropertyChanged += control.OnGoalModelPropertyChanged;
             }
@@ -103,13 +95,25 @@ public sealed partial class GoalCardControl : UserControl
         }
     }
 
+    private bool _updateQueued;
+
     private void OnGoalModelPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
-        DispatcherQueue?.TryEnqueue(UpdateUI);
+        if (_updateQueued) return;
+        _updateQueued = DispatcherQueue.TryEnqueue(() =>
+        {
+            _updateQueued = false;
+            if (IsLoaded) UpdateUI();
+        });
     }
 
     private void GoalCardControl_Loaded(object sender, RoutedEventArgs e)
     {
+        if (Goal != null)
+        {
+            Goal.PropertyChanged -= OnGoalModelPropertyChanged;
+            Goal.PropertyChanged += OnGoalModelPropertyChanged;
+        }
         StartSlideshow();
     }
 
@@ -155,7 +159,7 @@ public sealed partial class GoalCardControl : UserControl
         TargetAmountText.Text = $"{symbol}{Goal.TargetAmount:N2}";
         GoalProgressBar.Value = Goal.ProgressPercentage;
         ProgressPercentageText.Text = $"{Goal.ProgressPercentage:F0}% reached";
-        ExpectedDateText.Text = $"{Goal.ExpectedDate:dd MMM yyyy}";
+        ExpectedDateText.Text = Goal.ExpectedDate == default ? "No deadline" : $"{Goal.ExpectedDate:dd MMM yyyy}";
 
         if (Goal.IsCompleted)
         {
@@ -214,27 +218,25 @@ public sealed partial class GoalCardControl : UserControl
         }
 
         // Images / Slideshow setup
-        _images = Goal.ImageUrls ?? new List<string>();
+        var images = Goal.ImageUrls;
+        if (_imagesInitialized && ReferenceEquals(images, _imageSource)) return;
+        _imagesInitialized = true;
+        _imageSource = images;
+        _images = images ?? [];
+        ImageContainer.Visibility = _images.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         if (_images.Count > 0)
         {
-            // Eagerly preload and cache all images into memory upfront
-            for (int i = 0; i < _images.Count; i++)
-            {
-                GetOrCreateBitmap(_images[i]);
-            }
-
-            FallbackBackgroundGrid.Visibility = Visibility.Collapsed;
             SlideshowViewport.Visibility = Visibility.Visible;
             ImageCurrent.Visibility = Visibility.Visible;
             _currentImageIndex = 0;
 
-            ImageCurrent.Source = GetOrCreateBitmap(_images[0]);
+            ImageCurrent.Source = CreateBitmap(_images[0]);
             TransformCurrent.X = 0;
 
             // Pre-arm ImageNext with the upcoming image (index 1) so it is already decoded and warm in GPU memory!
             if (_images.Count > 1)
             {
-                ImageNext.Source = GetOrCreateBitmap(_images[1]);
+                ImageNext.Source = CreateBitmap(_images[1]);
                 TransformNext.X = 265.0;
                 ImageNext.Opacity = 0;
                 ImageNext.Visibility = Visibility.Visible;
@@ -251,7 +253,6 @@ public sealed partial class GoalCardControl : UserControl
         }
         else
         {
-            FallbackBackgroundGrid.Visibility = Visibility.Visible;
             SlideshowViewport.Visibility = Visibility.Collapsed;
             ImageCurrent.Source = null;
             ImageNext.Source = null;
@@ -261,10 +262,13 @@ public sealed partial class GoalCardControl : UserControl
         }
     }
 
+    private List<string>? _imageSource;
+    private bool _imagesInitialized;
+
     private void StartSlideshow()
     {
         StopSlideshow();
-        if (_images.Count > 1)
+        if (IsLoaded && _images.Count > 1)
         {
             // Calm 3.5s cycle: 1.2s smooth slow sliding + 2.3s display
             _slideshowTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(3.5) };
@@ -307,12 +311,7 @@ public sealed partial class GoalCardControl : UserControl
 
         try
         {
-            // ImageNext was ALREADY preloaded and decoded into memory 3.5s ago!
-            var nextBitmap = GetOrCreateBitmap(_images[nextIndex]);
-            if (ImageNext.Source != nextBitmap)
-            {
-                ImageNext.Source = nextBitmap;
-            }
+            ImageNext.Source ??= CreateBitmap(_images[nextIndex]);
 
             // Position ImageNext right at the right edge, make it fully opaque
             TransformNext.X = width;
@@ -352,6 +351,7 @@ public sealed partial class GoalCardControl : UserControl
             _isSliding = true;
             _slideStoryboard.Completed += (s, e) =>
             {
+                var previous = ImageCurrent.Source;
                 _currentImageIndex = nextIndex;
                 ImageCurrent.Source = ImageNext.Source;
                 TransformCurrent.X = 0;
@@ -361,10 +361,9 @@ public sealed partial class GoalCardControl : UserControl
                 ImageNext.Opacity = 0;
                 _isSliding = false;
 
-                // IMMEDIATELY pre-load the upcoming image into ImageNext
-                // so during the 2.3s pause, it downloads and decodes into GPU VRAM!
+                // Keep only the visible and next bitmap alive.
                 int upcomingIndex = (_currentImageIndex + 1) % _images.Count;
-                ImageNext.Source = GetOrCreateBitmap(_images[upcomingIndex]);
+                ImageNext.Source = _images.Count == 2 ? previous : CreateBitmap(_images[upcomingIndex]);
             };
 
             _slideStoryboard.Begin();
@@ -453,15 +452,18 @@ public sealed partial class GoalCardControl : UserControl
             width = 270.0;
         }
 
+        if (ImageContainer.Visibility == Visibility.Collapsed) return base.MeasureOverride(availableSize);
+
         // Top image section strictly enforces 16:9 aspect ratio (Height = Width * 9 / 16)
         double image16x9Height = Math.Round(width * 9.0 / 16.0);
-        ImageContainer.Height = image16x9Height;
-
-        // Clip viewport to prevent horizontal slide-in overflow outside card bounds
-        SlideshowViewport.Clip = new RectangleGeometry
+        if (SlideshowViewport.Clip is not RectangleGeometry clip || clip.Rect.Width != width)
         {
-            Rect = new Windows.Foundation.Rect(0, 0, width, image16x9Height)
-        };
+            ImageContainer.Height = image16x9Height;
+            SlideshowViewport.Clip = new RectangleGeometry
+            {
+                Rect = new Windows.Foundation.Rect(0, 0, width, image16x9Height)
+            };
+        }
 
         return base.MeasureOverride(availableSize);
     }

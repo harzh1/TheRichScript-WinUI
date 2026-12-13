@@ -5,7 +5,8 @@ using TheRichScript_WinUI.Services;
 
 namespace TheRichScript_WinUI.Models;
 
-public class Transaction
+// Compare complete rows (including account labels) when a background refresh completes.
+public sealed record Transaction
 {
     [JsonPropertyName("id")]
     public string Id { get; set; } = string.Empty;
@@ -36,6 +37,9 @@ public class Transaction
     [JsonPropertyName("targetAmount")]
     [JsonNumberHandling(JsonNumberHandling.AllowReadingFromString)]
     public double? TargetAmount { get; set; }
+
+    [JsonPropertyName("reportingCurrency")]
+    public string? ReportingCurrency { get; set; }
 
     [JsonPropertyName("baseAmount")]
     [JsonNumberHandling(JsonNumberHandling.AllowReadingFromString)]
@@ -96,7 +100,7 @@ public class Transaction
     public string CurrencySymbol => CountryCurrencyData.GetCurrencySymbol(Currency);
 
     [JsonIgnore]
-    public string FormattedAmount => $"{FormattedAmountPrefix}{CurrencySymbol}{Amount:N2}";
+    public string FormattedAmount => $"{FormattedAmountPrefix}{CurrencySymbol}{CountryCurrencyData.FormatAmount(Amount, Currency)}";
 
     [JsonIgnore]
     public bool HasConvertedSubtitle => BaseAmount.HasValue && !string.IsNullOrWhiteSpace(Currency) && Math.Abs(BaseAmount.Value - Amount) > 0.0001;
@@ -108,17 +112,8 @@ public class Transaction
         {
             if (BaseAmount.HasValue)
             {
-                var baseSymbol = "₹";
-                try
-                {
-                    var settings = App.GetService<TheRichScript_WinUI.Services.ISettingsService>();
-                    if (settings?.Settings?.CurrencySymbol != null)
-                    {
-                        baseSymbol = settings.Settings.CurrencySymbol;
-                    }
-                }
-                catch { }
-                return $"Charged as {baseSymbol}{BaseAmount.Value:N2}";
+                var baseCurrency = ReportingCurrency ?? App.GetService<ISettingsService>().Settings.PreferredCurrency;
+                return $"Charged as {CountryCurrencyData.GetCurrencySymbol(baseCurrency)}{CountryCurrencyData.FormatAmount(BaseAmount.Value, baseCurrency)}";
             }
             return string.Empty;
         }
