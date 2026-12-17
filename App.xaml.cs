@@ -112,6 +112,7 @@ public partial class App : Application
                 fe.Loaded += (s, e) => dialogService.SetXamlRoot(fe.XamlRoot);
             }
 
+            ConnectNotifications.Register();
             window.Activate();
 
             var authService = GetService<IAuthService>();

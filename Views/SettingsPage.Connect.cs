@@ -27,6 +27,13 @@ public sealed partial class SettingsPage
         else ClearConnectedApps();
     }
 
+    internal void OpenConnectedApps()
+    {
+        ConnectToggle.IsChecked = true;
+        _ = RefreshConnectedAppsAsync();
+        ConnectToggle.StartBringIntoView();
+    }
+
     private void RefreshConnect_Click(object sender, RoutedEventArgs e) => _ = RefreshConnectedAppsAsync();
 
     internal async Task RefreshConnectedAppsAsync()
@@ -46,14 +53,19 @@ public sealed partial class SettingsPage
                 return;
             }
             var data = result.Data;
-            ConnectStatus.Text = "To connect, add this MCP server in your agent and sign in with RichScript.";
-            ConnectRows.Children.Add(new TextBox { Text = data.Resource, IsReadOnly = true, Header = "Server address" });
+            ConnectStatus.Text = data.Pending.Length > 0 ? "Check the account and amount before approving." :
+                data.Connections.Length == 0 ? "No apps connected. Add the server below in your agent, then sign in." :
+                "You're up to date. No requests need review.";
             ConnectRows.Children.Add(Label($"Awaiting review ({data.Pending.Length})", true));
             foreach (var request in data.Pending)
             {
                 var grant = data.Connections.First(c => c.Id == request.ConnectionId);
-                ConnectRows.Children.Add(Label($"{grant.ClientName} · {Humanize(request.Tool)} · expires {request.ExpiresAt.LocalDateTime:t}"));
-                AddActions(("Review", async () =>
+                var card = new ConnectCard(grant.ClientName, $"Expires {request.ExpiresAt.LocalDateTime:g}");
+                ConnectRows.Children.Add(card);
+                var summary = request.Preview.Length == 1 ? Amount(request.Preview[0]) :
+                    $"{request.Preview.Length} entries";
+                card.Rows.Children.Add(Label($"{Humanize(request.Tool)}  {summary}", true));
+                AddActions(card.Rows, ("Review", async () =>
                 {
                     if (await new ConnectForm(grant, request).ShowInPaneAsync())
                         App.GetService<IDataCacheService>().Invalidate(DataCacheType.All);
@@ -68,11 +80,15 @@ public sealed partial class SettingsPage
             ConnectRows.Children.Add(Label($"Connected apps ({data.Connections.Length})", true));
             foreach (var grant in data.Connections)
             {
-                ConnectRows.Children.Add(Label($"{grant.ClientName} · connected {grant.ActivatedAt.LocalDateTime:g} · expires {grant.ExpiresAt.LocalDateTime:d}", true));
-                ConnectRows.Children.Add(Label(string.Join(" · ", grant.Scopes.Select(s => data.Permissions.GetValueOrDefault(s, s)))));
+                var last = grant.LastUsedAt is { } used ? $"Last used {used.LocalDateTime:g}" : "No recent use";
+                var card = new ConnectCard(grant.ClientName, $"{last} · Expires {grant.ExpiresAt.LocalDateTime:d}");
+                ConnectRows.Children.Add(card);
+                card.Rows.Children.Add(Label($"Connected {grant.ActivatedAt.LocalDateTime:g}"));
+                card.Rows.Children.Add(Label(string.Join(" · ", grant.Scopes.Select(s => data.Permissions.GetValueOrDefault(s, s)))));
                 if (grant.Policy is { } policy)
-                    ConnectRows.Children.Add(Label($"Automatic expenses up to {policy.Currency} {policy.PerExpense} each, {policy.Daily} per UTC day."));
-                AddActions(("Manage access", async () =>
+                    card.Rows.Children.Add(Label($"Automatic expenses up to {policy.Currency} {policy.PerExpense} each, {policy.Daily} per UTC day."));
+                else if (grant.Scopes.Any(s => s.EndsWith(":write"))) card.Rows.Children.Add(Label("Approval required for every change."));
+                AddActions(card.Rows, ("Manage access", async () =>
                 {
                     List<Asset> assets = grant.Scopes.Contains("entries:write")
                         ? await App.GetService<IDataCacheService>().GetAssetsAsync() : [];
@@ -84,9 +100,52 @@ public sealed partial class SettingsPage
                         Check(await App.GetService<IApiService>().DeleteAsync<JsonElement>($"connect/{grant.Id}"));
                 }));
             }
-            if (data.History.Length > 0) ConnectRows.Children.Add(Label("Recent activity", true));
-            foreach (var item in data.History)
-                ConnectRows.Children.Add(Label($"{item.CreatedAt.LocalDateTime:g} · {item.Connection.ClientName} · {Humanize(item.Tool)} · {Humanize(item.Event)}"));
+            var address = new TextBox { Text = data.Resource, IsReadOnly = true, Header = "MCP server address" };
+            var copy = new Button { Content = "Copy address" };
+            copy.Click += (_, _) =>
+            {
+                try
+                {
+                    var package = new Windows.ApplicationModel.DataTransfer.DataPackage();
+                    package.SetText(data.Resource);
+                    Windows.ApplicationModel.DataTransfer.Clipboard.SetContent(package);
+                    copy.Content = "Copied";
+                }
+                catch { ConnectStatus.Text = "Select the server address and press Ctrl+C."; }
+            };
+            ConnectRows.Children.Add(address);
+            ConnectRows.Children.Add(copy);
+            var settings = App.GetService<ISettingsService>();
+            var alerts = new CheckBox { Content = Label("Windows notifications for new requests while RichScript is running"),
+                IsChecked = settings.Settings.ConnectAlerts };
+            alerts.Click += (_, _) =>
+            {
+                settings.Settings.ConnectAlerts = alerts.IsChecked == true;
+                settings.SaveSettings();
+                ConnectNotifications.Register();
+                if (settings.Settings.ConnectAlerts && !ConnectNotifications.Available)
+                    ConnectStatus.Text = "Windows notifications are unavailable. New requests still appear in Settings.";
+            };
+            ConnectRows.Children.Add(alerts);
+            if (data.History.Length > 0)
+            {
+                var recent = new Expander { Header = "Recent activity", HorizontalAlignment = HorizontalAlignment.Stretch,
+                    HorizontalContentAlignment = HorizontalAlignment.Stretch };
+                recent.Expanding += (_, _) =>
+                {
+                    if (recent.Content != null) return;
+                    var list = new StackPanel { Spacing = 12 };
+                    foreach (var item in data.History)
+                    {
+                        var row = new StackPanel { Spacing = 2 };
+                        row.Children.Add(Label($"{item.Connection.ClientName} · {Humanize(item.Event)}  {item.Amount}", true));
+                        row.Children.Add(Label($"{Humanize(item.Tool)} · {item.CreatedAt.LocalDateTime:g}"));
+                        list.Children.Add(row);
+                    }
+                    recent.Content = list;
+                };
+                ConnectRows.Children.Add(recent);
+            }
         }
         catch (Exception)
         {
@@ -101,7 +160,7 @@ public sealed partial class SettingsPage
         if (!result.Success) throw new InvalidOperationException(result.Error ?? "Request failed. Refresh and try again.");
     }
 
-    private void AddActions(params (string Caption, Func<Task> Run)[] items)
+    private void AddActions(StackPanel host, params (string Caption, Func<Task> Run)[] items)
     {
         var row = new WrapRow { Distribute = false };
         foreach (var (caption, run) in items)
@@ -119,10 +178,10 @@ public sealed partial class SettingsPage
                 if (!IsLoaded) return;
                 await RefreshConnectedAppsAsync();
                 if (failure != null && IsLoaded) ConnectStatus.Text = failure;
-                if (ShellPage.Current is { } shell) await shell.CheckConnectAsync(settingsRefreshed: true);
+                ShellPage.Current?.StartConnect();
             };
             row.Children.Add(button);
         }
-        ConnectRows.Children.Add(row);
+        host.Children.Add(row);
     }
 }

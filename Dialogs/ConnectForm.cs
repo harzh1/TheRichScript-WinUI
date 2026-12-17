@@ -33,10 +33,33 @@ internal sealed class ConnectForm : UserControl, IEntryForm
         FontWeight = heading ? Microsoft.UI.Text.FontWeights.SemiBold : Microsoft.UI.Text.FontWeights.Normal
     };
 
+    private static string Display(JsonElement value) =>
+        Regex.Replace(value.ToString(), @"[\p{Cc}\p{Cf}]", " ");
+
+    internal static string Amount(JsonElement item) =>
+        item.TryGetProperty("amount", out var amount) && item.TryGetProperty("currency", out var currency)
+            ? $"{Display(currency)} {Display(amount)}" : "";
+
     private void AddDetails(JsonElement item)
     {
+        var amount = Amount(item);
+        if (amount.Length > 0)
+        {
+            var heading = Label(amount, true);
+            heading.FontSize = 22;
+            _body.Children.Add(heading);
+        }
         foreach (var field in item.EnumerateObject())
         {
+            if (amount.Length > 0 && field.Name is "currency" or "amount") continue;
+            if (field.Name is "balance" or "destinationBalance" &&
+                field.Value.ValueKind == JsonValueKind.Object &&
+                field.Value.TryGetProperty("before", out var before) && field.Value.TryGetProperty("after", out var after))
+            {
+                var caption = field.Name == "balance" ? "Account balance" : "Destination balance";
+                _body.Children.Add(Label($"{caption}  {Display(before)} → {Display(after)}", true));
+                continue;
+            }
             var key = Humanize(field.Name);
             var title = char.ToUpperInvariant(key[0]) + key[1..];
             if (field.Value.ValueKind == JsonValueKind.Object)
@@ -45,8 +68,13 @@ internal sealed class ConnectForm : UserControl, IEntryForm
                 AddDetails(field.Value);
                 continue;
             }
-            var value = field.Value.ValueKind == JsonValueKind.Null ? "—" :
-                Regex.Replace(field.Value.ToString(), @"[\p{Cc}\p{Cf}]", " ");
+            var value = field.Value.ValueKind == JsonValueKind.Null ? "—" : Display(field.Value);
+            if (field.Name == "id" || field.Name.EndsWith("Id"))
+            {
+                if (field.Value.ValueKind != JsonValueKind.Null)
+                    _body.Children.Add(new Expander { Header = title, Content = Label(value), HorizontalAlignment = HorizontalAlignment.Stretch });
+                continue;
+            }
             _body.Children.Add(Label($"{title} · {value}", field.Name is "amount" or "currency" or "account" or "destination"));
         }
     }
@@ -116,6 +144,8 @@ internal sealed class ConnectForm : UserControl, IEntryForm
         ApiResponse<JsonElement> result;
         if (_request != null)
         {
+            if (_request.ExpiresAt <= DateTimeOffset.UtcNow)
+                throw new InvalidOperationException("This request expired. Close this pane and ask the app to send it again.");
             if (_confirm.IsChecked != true) throw new InvalidOperationException("Confirm the details before approving.");
             result = await api.PostAsync<JsonElement>($"connect/requests/{_request.Id}",
                 new { approve = true, _request.Fingerprint });

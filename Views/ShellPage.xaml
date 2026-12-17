@@ -184,6 +184,12 @@
                             </MenuFlyout>
                         </Frame.ContextFlyout>
                     </Frame>
+                    <InfoBar x:Name="ConnectNotice" Grid.Row="1" VerticalAlignment="Top" HorizontalAlignment="Center"
+                             MaxWidth="470" Margin="12" Title="RichScript Connect" Message="A request is ready for review.">
+                        <InfoBar.ActionButton>
+                            <Button Content="Review" Click="ReviewConnect_Click" />
+                        </InfoBar.ActionButton>
+                    </InfoBar>
                     <ProgressBar x:Name="PageProgress" Grid.Row="1" VerticalAlignment="Top"
                                  IsHitTestVisible="False" Visibility="Collapsed" AutomationProperties.Name="Loading"/>
                 </Grid>

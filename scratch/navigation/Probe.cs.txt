@@ -11,6 +11,10 @@ namespace TheRichScript_WinUI {
 
 internal sealed class BenchmarkApi : HttpMessageHandler
 {
+    // Optional integration test. Forward only Connect requests from the isolated
+    // synthetic profile to a local fixture. Never forward the user's credentials.
+    internal static string? Fixture => Environment.GetEnvironmentVariable("RICHSCRIPT_TEST_CONNECT");
+    private readonly HttpMessageInvoker _loopback = new(new HttpClientHandler { AllowAutoRedirect = false, UseProxy = false });
     public static int Requests, Writes;
     public static int FxRequests, Preloads;
     public static bool Foreign => Environment.GetEnvironmentVariable("BENCH_FX") == "1";
@@ -51,6 +55,16 @@ internal sealed class BenchmarkApi : HttpMessageHandler
         Interlocked.Increment(ref Requests);
         var uri = request.RequestUri!;
         if(request.Method != HttpMethod.Get) Interlocked.Increment(ref Writes);
+        if (Fixture != null && uri.AbsolutePath.StartsWith("/api/connect"))
+        {
+            var target = new Uri(Fixture);
+            if (target.Scheme != "http" || target.Host != "127.0.0.1" || target.Port < 1024 ||
+                request.Headers.Authorization?.Parameter != "synthetic" || uri.Host != "127.0.0.1")
+                throw new InvalidOperationException("Synthetic profile and loopback server required");
+            request.RequestUri = new Uri(target,uri.PathAndQuery);
+            request.Headers.Authorization = new("Bearer", Environment.GetEnvironmentVariable("RICHSCRIPT_TEST_OWNER"));
+            return await _loopback.SendAsync(request,ct);
+        }
         if(Preview && request.Method!=HttpMethod.Get) return new HttpResponseMessage(System.Net.HttpStatusCode.MethodNotAllowed)
             { Content=new StringContent("""{"success":false,"error":"This sample preview is read-only."}""") };
         await Task.Delay(35,ct).ConfigureAwait(false);
@@ -65,8 +79,8 @@ internal sealed class BenchmarkApi : HttpMessageHandler
                     activatedAt=DateTimeOffset.UtcNow,expiresAt=DateTimeOffset.UtcNow.AddDays(30)}},
                 pending=new[]{new{id="request",connectionId="abc",tool="record_expense",fingerprint=new string('0',64),
                     expiresAt=DateTimeOffset.UtcNow.AddMinutes(15),preview=new[]{new{account="Checking",amount="22.50",
-                    currency="INR",description="Lunch",assetId="cb437cdf-e455-42b4-931b-88b3f1fe2fc7"}}}},
-                history=Array.Empty<object>() },
+                    currency="INR",description="Lunch",balance=new{before="1000",after="977.50"},assetId="cb437cdf-e455-42b4-931b-88b3f1fe2fc7"}}}},
+                history=new[]{new{connection=new{clientName="Example Agent"},tool="record_expense",@event="PENDING",amount="INR 22.50",createdAt=DateTimeOffset.UtcNow}} },
             "me" when Preview => new {firstName="Aarav",lastName="Mehta",currency="INR",country="IN",email="preview@example.invalid"},
             "analytics" when Preview => Analytics(uri),
             "categories" when Preview => Categories.Select((name,i)=>new{id=$"{i}",name,monthlyLimit=Expenses[i]*1.2}),
@@ -226,6 +240,10 @@ public sealed partial class ShellPage
                 await settings.RefreshConnectedAppsAsync();
                 await Task.Delay(250);
                 if (((StackPanel)settings.FindName("ConnectRows")).Children.Count < 6) Fail("connected apps");
+                var cards = ((StackPanel)settings.FindName("ConnectRows")).Children;
+                if (cards.OfType<TheRichScript_WinUI.Controls.ConnectCard>().Count() != 2) Fail("Connected app cards");
+                cards.OfType<Expander>().Single().IsExpanded = true;
+                await Task.Delay(250);
                 Inspect(settings,"Connected apps",settings.ActualWidth);
                 var sample = (await App.GetService<Services.IApiService>().GetAsync<Models.ConnectOverview>("connect")).Data!;
                 await CheckPane(new ConnectForm(sample.Connections.First(), sample.Pending.First()));
@@ -265,6 +283,33 @@ public sealed partial class ShellPage
         Record($"Done, {issues} issues, {BenchmarkApi.Writes} writes");
     }
 
+    private async Task CheckConnectFixture()
+    {
+        static async Task Until(Func<bool> ready, string stage)
+        {
+            for(int i=0;i<100;i++) { if(ready()) return; await Task.Delay(80); }
+            throw new Exception("Connect fixture failed at "+stage);
+        }
+        static void Press(Button button)
+        {
+            var peer = new Microsoft.UI.Xaml.Automation.Peers.ButtonAutomationPeer(button);
+            ((Microsoft.UI.Xaml.Automation.Provider.IInvokeProvider)peer).Invoke();
+        }
+        await Until(()=>SettingsItem.InfoBadge?.Value==1,"pending badge");
+        ReviewConnect();
+        await Until(()=>ContentFrame.Content is SettingsPage page &&
+            Descendants(page).OfType<Button>().Any(b=>b.Content as string=="Review"),"request card");
+        Press(Descendants(ContentFrame).OfType<Button>().Single(b=>b.Content as string=="Review"));
+        await Until(()=>Descendants(EntryHost).OfType<ConnectForm>().Any(),"review pane");
+        var fields = Descendants(EntryHost).OfType<TextBlock>().Select(t=>t.Text).ToArray();
+        foreach(var expected in new[]{"INR 20","974.5 → 954.5","10 → 30","Checking","Cash"})
+            if(!fields.Any(line=>line.Contains(expected))) throw new Exception("Missing transfer preview: "+expected);
+        var form = Descendants(EntryHost).OfType<ConnectForm>().Single();
+        Descendants(form).OfType<CheckBox>().Single().IsChecked = true;
+        Press((Button)((EntryPage)EntryHost.Content).FindName("Save"));
+        await Until(()=>!Editing && SettingsItem.InfoBadge==null,"approval and badge reset");
+    }
+
     private async void RunBenchmark()
     {
         if(BenchmarkApi.Preview)
@@ -277,6 +322,13 @@ public sealed partial class ShellPage
         var output=Path.Combine(AppContext.BaseDirectory,"timings.json");
         try
         {
+            if (BenchmarkApi.Fixture != null)
+            {
+                await CheckConnectFixture();
+                File.WriteAllText(output,"Connect fixture passed");
+                App.MainWindowInstance.Close();
+                return;
+            }
             if(Environment.GetEnvironmentVariable("RICHSCRIPT_LAYOUT")=="1")
             {
                 await CheckResponsiveAsync();
