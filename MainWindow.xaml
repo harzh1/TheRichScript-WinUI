@@ -47,6 +47,10 @@
             </TitleBar.IconSource>
         </TitleBar>
 
+        <StackPanel x:Name="Startup" Grid.Row="1" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="16">
+            <Image Width="64" Height="64" Source="ms-appx:///Assets/Square150x150Logo.scale-200.png"/>
+            <ProgressRing x:Name="Starting" Width="24" Height="24" IsActive="True" AutomationProperties.Name="Opening RichScript"/>
+        </StackPanel>
         <!-- Root Navigation Frame -->
         <Frame x:Name="RootFrame" Grid.Row="1" />
     </Grid>

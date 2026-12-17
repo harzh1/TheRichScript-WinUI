@@ -95,7 +95,7 @@ public sealed partial class AnalyticsPage : Page
     private void ShowBreakdown(object sender, RoutedEventArgs e)
     {
         Breakdown.IsExpanded = true;
-        Breakdown.StartBringIntoView(new BringIntoViewOptions { VerticalAlignmentRatio = 0, AnimationDesired = true });
+        Breakdown.StartBringIntoView(new BringIntoViewOptions { VerticalAlignmentRatio = 0, AnimationDesired = new Windows.UI.ViewManagement.UISettings().AnimationsEnabled });
     }
 
     private void MonthButton_Click(object sender, RoutedEventArgs e)

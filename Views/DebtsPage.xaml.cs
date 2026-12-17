@@ -54,13 +54,9 @@ public sealed partial class DebtsPage : Page
             catch { }
         }
 
-        var dialog = new AddDebtDialog(assets, contacts)
-        {
-            XamlRoot = this.XamlRoot
-        };
+        var dialog = new AddDebtDialog(assets, contacts);
 
-        var result = await dialog.ShowAsync();
-        if (result == ContentDialogResult.Primary && dialog.Result != null)
+        if (IsLoaded && await dialog.ShowInPaneAsync() && dialog.Result != null)
         {
             using (busy?.BeginBusy("Recording debt / loan..."))
             {
@@ -108,13 +104,9 @@ public sealed partial class DebtsPage : Page
 
             List<Asset> assets = dataCache?.CachedAssets ?? (await App.GetService<IAssetService>().GetAssetsAsync()).Data ?? new();
 
-            var dialog = new SettleDebtDialog(debt, assets)
-            {
-                XamlRoot = this.XamlRoot
-            };
+            var dialog = new SettleDebtDialog(debt, assets);
 
-            var result = await dialog.ShowAsync();
-            if (result == ContentDialogResult.Primary && dialog.Result != null)
+            if (IsLoaded && await dialog.ShowInPaneAsync() && dialog.Result != null)
             {
                 using (busy?.BeginBusy($"Processing settlement of {debt.CurrencySymbol}{dialog.Result.Amount:N2}..."))
                 {
@@ -160,13 +152,9 @@ public sealed partial class DebtsPage : Page
                 catch { }
             }
 
-            var dialog = new AddDebtDialog(assets, contacts, debt)
-            {
-                XamlRoot = this.XamlRoot
-            };
+            var dialog = new AddDebtDialog(assets, contacts, debt);
 
-            var result = await dialog.ShowAsync();
-            if (result == ContentDialogResult.Primary && dialog.UpdateResult != null)
+            if (IsLoaded && await dialog.ShowInPaneAsync() && dialog.UpdateResult != null)
             {
                 using (busy?.BeginBusy($"Updating debt with {debt.PersonName}..."))
                 {

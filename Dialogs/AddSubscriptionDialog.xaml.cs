@@ -10,8 +10,11 @@ using TheRichScript_WinUI.Services;
 
 namespace TheRichScript_WinUI.Dialogs;
 
-public sealed partial class AddSubscriptionDialog : ContentDialog
+public sealed partial class AddSubscriptionDialog : UserControl, IEntryForm
 {
+    public string Title { get; } = "New Subscription";
+    public string PrimaryButtonText { get; } = "Save";
+
     private readonly List<string> _availableCategories;
     private const string CreateNewCategoryOption = "+ Create New Category...";
     private bool _isInitializing = true;
@@ -21,7 +24,6 @@ public sealed partial class AddSubscriptionDialog : ContentDialog
     public AddSubscriptionDialog(List<Asset> assets, List<string> categories, PlannedExpense? existingPlan = null)
     {
         InitializeComponent();
-        RequestedTheme = (App.MainWindowInstance?.Content as FrameworkElement)?.RequestedTheme ?? ElementTheme.Default;
         _availableCategories = categories ?? new List<string>();
 
         SourceAssetComboBox.ItemsSource = assets;
@@ -93,8 +95,6 @@ public sealed partial class AddSubscriptionDialog : ContentDialog
         UpdateCurrencyDisplay();
 
         NumericInputHelper.Attach(AmountNumberBox, allowDecimals: true, allowNegative: false);
-
-        PrimaryButtonClick += AddSubscriptionDialog_PrimaryButtonClick;
     }
 
     private void ShowError(string message)
@@ -258,26 +258,24 @@ public sealed partial class AddSubscriptionDialog : ContentDialog
         }
     }
 
-    private void AddSubscriptionDialog_PrimaryButtonClick(ContentDialog sender, ContentDialogButtonClickEventArgs args)
+    public ValueTask<bool> SubmitAsync()
     {
         HideError();
 
         var name = NameBox.Text.Trim();
         if (string.IsNullOrWhiteSpace(name))
         {
-            args.Cancel = true;
             ShowError("Subscription Name is required.");
             NameBox.Focus(FocusState.Programmatic);
-            return;
+            return new(false);
         }
 
         var amount = AmountNumberBox.Value;
         if (double.IsNaN(amount) || amount <= 0)
         {
-            args.Cancel = true;
             ShowError("Please enter a valid billing amount greater than 0.");
             AmountNumberBox.Focus(FocusState.Programmatic);
-            return;
+            return new(false);
         }
 
         string category = string.Empty;
@@ -288,10 +286,9 @@ public sealed partial class AddSubscriptionDialog : ContentDialog
                 category = NewCategoryTextBox.Text.Trim();
                 if (string.IsNullOrWhiteSpace(category))
                 {
-                    args.Cancel = true;
                     ShowError("Please enter a category name.");
                     NewCategoryTextBox.Focus(FocusState.Programmatic);
-                    return;
+                    return new(false);
                 }
             }
             else
@@ -302,18 +299,16 @@ public sealed partial class AddSubscriptionDialog : ContentDialog
 
         if (string.IsNullOrWhiteSpace(category))
         {
-            args.Cancel = true;
             ShowError("Please select or enter a category.");
             CategoryComboBox.Focus(FocusState.Programmatic);
-            return;
+            return new(false);
         }
 
         if (SourceAssetComboBox.SelectedItem is not Asset selectedAsset)
         {
-            args.Cancel = true;
             ShowError("Please select a Payment Account (Source Asset).");
             SourceAssetComboBox.Focus(FocusState.Programmatic);
-            return;
+            return new(false);
         }
 
         var freq = GetSelectedFrequency();
@@ -331,5 +326,6 @@ public sealed partial class AddSubscriptionDialog : ContentDialog
             Frequency = freq,
             NextDueDate = selectedDate
         };
+        return new(true);
     }
 }

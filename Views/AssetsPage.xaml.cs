@@ -14,9 +14,17 @@ public sealed partial class AssetsPage : Page
 {
     public AssetsViewModel ViewModel { get; }
 
+    private readonly Helpers.RowMenu _rowMenu;
+
+    private void RowContextRequested(UIElement sender, Microsoft.UI.Xaml.Input.ContextRequestedEventArgs args) =>
+        _rowMenu.Open((FrameworkElement)sender, args);
+
+    private void OpenRowOptions(object sender, RoutedEventArgs args) => _rowMenu.Open((FrameworkElement)sender);
+
     public AssetsPage()
     {
         NavigationCacheMode = Microsoft.UI.Xaml.Navigation.NavigationCacheMode.Enabled;
+        _rowMenu = new("Account", EditAsset_Click, DeleteAsset_Click);
         InitializeComponent();
         ViewModel = App.GetService<AssetsViewModel>();
         DataContext = ViewModel;
@@ -40,13 +48,9 @@ public sealed partial class AssetsPage : Page
 
         List<string> types = dataCache?.CachedAssetTypes ?? (await assetService.GetAssetTypesAsync()).Data ?? new();
 
-        var dialog = new AddAssetDialog(types)
-        {
-            XamlRoot = this.XamlRoot
-        };
+        var dialog = new AddAssetDialog(types);
 
-        var result = await dialog.ShowAsync();
-        if (result == ContentDialogResult.Primary && dialog.Result != null)
+        if (IsLoaded && await dialog.ShowInPaneAsync() && dialog.Result != null)
         {
             using (busy?.BeginBusy("Adding asset account..."))
             {
@@ -75,13 +79,9 @@ public sealed partial class AssetsPage : Page
 
             List<string> types = dataCache?.CachedAssetTypes ?? (await assetService.GetAssetTypesAsync()).Data ?? new();
 
-            var dialog = new AddAssetDialog(types, asset)
-            {
-                XamlRoot = this.XamlRoot
-            };
+            var dialog = new AddAssetDialog(types, asset);
 
-            var result = await dialog.ShowAsync();
-            if (result == ContentDialogResult.Primary && dialog.Result != null)
+            if (IsLoaded && await dialog.ShowInPaneAsync() && dialog.Result != null)
             {
                 using (busy?.BeginBusy("Updating asset account..."))
                 {
@@ -119,42 +119,5 @@ public sealed partial class AssetsPage : Page
         }
     }
 
-    private async void TransferFunds_Click(object sender, RoutedEventArgs e)
-    {
-        var dataCache = App.GetService<IDataCacheService>();
-        var assetService = App.GetService<IAssetService>();
-        var dialogService = App.GetService<IDialogService>();
-        var busy = App.GetService<IBusyIndicatorService>();
-
-        List<Asset> assets = dataCache?.CachedAssets ?? (await assetService.GetAssetsAsync()).Data ?? new();
-
-        if (assets.Count < 2)
-        {
-            await dialogService.ShowErrorAsync("You need at least two assets to perform a transfer.");
-            return;
-        }
-
-        var dialog = new TransferAssetDialog(assets)
-        {
-            XamlRoot = this.XamlRoot
-        };
-
-        var result = await dialog.ShowAsync();
-        if (result == ContentDialogResult.Primary && dialog.Result != null)
-        {
-            using (busy?.BeginBusy("Processing fund transfer..."))
-            {
-                var transferResp = await assetService.TransferAssetAsync(dialog.Result);
-                if (transferResp.Success)
-                {
-                    dataCache?.Invalidate(DataCacheType.Assets | DataCacheType.Transactions | DataCacheType.Analytics);
-                    await ViewModel.LoadAssetsAsync();
-                }
-                else
-                {
-                    await dialogService.ShowErrorAsync(transferResp.Error ?? "Transfer failed.");
-                }
-            }
-        }
-    }
+    private void TransferFunds_Click(object sender, RoutedEventArgs e) => ShellPage.Current?.OpenEntry(transfer: true);
 }

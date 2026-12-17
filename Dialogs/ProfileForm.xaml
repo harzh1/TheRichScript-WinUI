@@ -1,0 +1,17 @@
+<UserControl x:Class="TheRichScript_WinUI.Dialogs.ProfileForm"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:helpers="using:TheRichScript_WinUI.Helpers">
+    <StackPanel Spacing="16">
+        <TextBox x:Name="FirstName" Header="First name" Text="{x:Bind ViewModel.FirstName}"/>
+        <TextBox x:Name="LastName" Header="Last name" Text="{x:Bind ViewModel.LastName}"/>
+        <Button Content="Retry loading countries and currencies" Command="{x:Bind ViewModel.RetryCatalogCommand}"
+                Visibility="{x:Bind ViewModel.CatalogUnavailable, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}}"/>
+        <ComboBox x:Name="Country" Header="Country" HorizontalAlignment="Stretch"
+                  ItemsSource="{x:Bind ViewModel.AllCountries, Mode=OneWay}" DisplayMemberPath="DisplayName"
+                  SelectedValuePath="Code" SelectedValue="{x:Bind ViewModel.Country, Mode=OneWay}"/>
+        <ComboBox x:Name="Currency" Header="Preferred currency" HorizontalAlignment="Stretch"
+                  ItemsSource="{x:Bind ViewModel.AllCurrencies, Mode=OneWay}" DisplayMemberPath="DisplayName"
+                  SelectedValuePath="Code" SelectedValue="{x:Bind ViewModel.Currency, Mode=OneWay}"/>
+    </StackPanel>
+</UserControl>

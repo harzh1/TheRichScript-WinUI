@@ -8,8 +8,11 @@ using TheRichScript_WinUI.Services;
 
 namespace TheRichScript_WinUI.Dialogs;
 
-public sealed partial class FundGoalDialog : ContentDialog
+public sealed partial class FundGoalDialog : UserControl, IEntryForm
 {
+    public string Title { get; } = "Add Funds to Goal";
+    public string PrimaryButtonText { get; } = "Deposit Funds";
+
     private readonly Goal _goal;
     private bool _isUpdatingFx;
     public AddGoalFundsRequest? Result { get; private set; }
@@ -17,7 +20,6 @@ public sealed partial class FundGoalDialog : ContentDialog
     public FundGoalDialog(Goal goal, List<Asset> assets)
     {
         InitializeComponent();
-        RequestedTheme = (App.MainWindowInstance?.Content as FrameworkElement)?.RequestedTheme ?? ElementTheme.Default;
         _goal = goal;
 
         var symbol = goal.CurrencySymbol;
@@ -48,8 +50,6 @@ public sealed partial class FundGoalDialog : ContentDialog
         NumericInputHelper.Attach(AmountNumberBox, allowDecimals: true, allowNegative: false);
         NumericInputHelper.Attach(DestAmountNumberBox, allowDecimals: true, allowNegative: false);
         NumericInputHelper.Attach(ExchangeRateNumberBox, allowDecimals: true, allowNegative: false);
-
-        PrimaryButtonClick += FundGoalDialog_PrimaryButtonClick;
     }
 
     private void ShowError(string message)
@@ -205,33 +205,30 @@ public sealed partial class FundGoalDialog : ContentDialog
         }
     }
 
-    private void FundGoalDialog_PrimaryButtonClick(ContentDialog sender, ContentDialogButtonClickEventArgs args)
+    public ValueTask<bool> SubmitAsync()
     {
         HideError();
 
         if (AssetComboBox.SelectedItem is not Asset selectedAsset)
         {
-            args.Cancel = true;
             ShowError("Please select a Source Account.");
             AssetComboBox.Focus(FocusState.Programmatic);
-            return;
+            return new(false);
         }
 
         var amount = AmountNumberBox.Value;
         if (double.IsNaN(amount) || amount <= 0)
         {
-            args.Cancel = true;
             ShowError("Please enter a valid deposit amount greater than 0.");
             AmountNumberBox.Focus(FocusState.Programmatic);
-            return;
+            return new(false);
         }
 
         if (selectedAsset.Value < amount)
         {
-            args.Cancel = true;
             ShowError($"Insufficient funds in {selectedAsset.Name}. Available: {selectedAsset.Currency} {selectedAsset.Value:N2}");
             AmountNumberBox.Focus(FocusState.Programmatic);
-            return;
+            return new(false);
         }
 
         double? destAmount = null;
@@ -245,17 +242,15 @@ public sealed partial class FundGoalDialog : ContentDialog
             {
                 if (da <= 0)
                 {
-                    args.Cancel = true;
                     ShowError("Goal credited amount must be greater than 0.");
                     DestAmountNumberBox.Focus(FocusState.Programmatic);
-                    return;
+                    return new(false);
                 }
                 if (da > _goal.RemainingAmount + 0.01)
                 {
-                    args.Cancel = true;
                     ShowError($"Goal credited amount cannot exceed remaining target ({_goal.Currency} {_goal.RemainingAmount:N2}).");
                     DestAmountNumberBox.Focus(FocusState.Programmatic);
-                    return;
+                    return new(false);
                 }
                 destAmount = da;
             }
@@ -265,10 +260,9 @@ public sealed partial class FundGoalDialog : ContentDialog
             {
                 if (er <= 0)
                 {
-                    args.Cancel = true;
                     ShowError("Exchange rate must be greater than 0.");
                     ExchangeRateNumberBox.Focus(FocusState.Programmatic);
-                    return;
+                    return new(false);
                 }
                 exchangeRate = er;
             }
@@ -281,5 +275,6 @@ public sealed partial class FundGoalDialog : ContentDialog
             DestinationAmount = destAmount,
             ExchangeRate = exchangeRate
         };
+        return new(true);
     }
 }

@@ -24,6 +24,8 @@ public sealed partial class MainWindow : Window
 
         ExtendsContentIntoTitleBar = true;
         SetTitleBar(AppTitleBar);
+        Helpers.WindowPlacement.Track(this);
+        RootGrid.ActualThemeChanged += (root, _) => UpdateTitleBarTheme(root.ActualTheme);
 
         try
         {
@@ -33,6 +35,11 @@ public sealed partial class MainWindow : Window
 
         var navService = App.GetService<INavigationService>();
         navService.Initialize(RootFrame, RootFrame);
+        RootFrame.Navigated += (_, _) =>
+        {
+            Starting.IsActive = false;
+            Startup.Visibility = Visibility.Collapsed;
+        };
         navService.CanGoBackChanged += UpdateBackButtonState;
         UpdateBackButtonState(navService.CanGoBack);
     }
@@ -48,14 +55,18 @@ public sealed partial class MainWindow : Window
         });
     }
 
-    private void AppTitleBar_BackRequested(TitleBar sender, object args)
+    private bool TryGoBack()
     {
-        var navService = App.GetService<INavigationService>();
-        if (navService.CanGoBack)
+        if (App.GetService<IBusyIndicatorService>().IsBusy) return true;
+        if (RootFrame.Content is Views.ShellPage { Editing: true } shell)
         {
-            navService.GoBack();
+            shell.CloseEntry();
+            return true;
         }
+        return App.GetService<INavigationService>().GoBack();
     }
+
+    private void AppTitleBar_BackRequested(TitleBar sender, object args) => TryGoBack();
 
     private void AppTitleBar_PaneToggleRequested(TitleBar sender, object args)
     {
@@ -64,38 +75,14 @@ public sealed partial class MainWindow : Window
 
     private void RootGrid_KeyDown(object sender, Microsoft.UI.Xaml.Input.KeyRoutedEventArgs e)
     {
-        if (e.Key == Windows.System.VirtualKey.Left && e.KeyStatus.IsMenuKeyDown)
-        {
-            var navService = App.GetService<INavigationService>();
-            if (navService.CanGoBack)
-            {
-                navService.GoBack();
-                e.Handled = true;
-            }
-        }
-        else if (e.Key == Windows.System.VirtualKey.GoBack)
-        {
-            var navService = App.GetService<INavigationService>();
-            if (navService.CanGoBack)
-            {
-                navService.GoBack();
-                e.Handled = true;
-            }
-        }
+        if ((e.Key == Windows.System.VirtualKey.Left && e.KeyStatus.IsMenuKeyDown) ||
+            e.Key == Windows.System.VirtualKey.GoBack)
+            e.Handled = TryGoBack();
     }
 
     private void RootGrid_PointerPressed(object sender, Microsoft.UI.Xaml.Input.PointerRoutedEventArgs e)
     {
-        var props = e.GetCurrentPoint(RootGrid).Properties;
-        if (props.IsXButton1Pressed)
-        {
-            var navService = App.GetService<INavigationService>();
-            if (navService.CanGoBack)
-            {
-                navService.GoBack();
-                e.Handled = true;
-            }
-        }
+        if (e.GetCurrentPoint(RootGrid).Properties.IsXButton1Pressed) e.Handled = TryGoBack();
     }
 
     public void UpdateTitleBarTheme(ElementTheme theme)

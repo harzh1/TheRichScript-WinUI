@@ -8,8 +8,11 @@ using TheRichScript_WinUI.Services;
 
 namespace TheRichScript_WinUI.Dialogs;
 
-public sealed partial class DeleteGoalDialog : ContentDialog
+public sealed partial class DeleteGoalDialog : UserControl, IEntryForm
 {
+    public string Title { get; } = "Delete Financial Goal";
+    public string PrimaryButtonText { get; } = "Delete Goal";
+
     private readonly Goal _goal;
     private readonly bool _hasBalance;
 
@@ -18,7 +21,6 @@ public sealed partial class DeleteGoalDialog : ContentDialog
     public DeleteGoalDialog(Goal goal, List<Asset> assets)
     {
         InitializeComponent();
-        RequestedTheme = (App.MainWindowInstance?.Content as FrameworkElement)?.RequestedTheme ?? ElementTheme.Default;
         _goal = goal;
 
         var symbol = !string.IsNullOrWhiteSpace(goal.Currency) ? goal.CurrencySymbol : "₹";
@@ -62,19 +64,16 @@ public sealed partial class DeleteGoalDialog : ContentDialog
             GoalSummaryText.Text = $"Goal: {goal.Name}\nSaved Balance: {symbol}0.00 (No refund required)";
             RefundSection.Visibility = Visibility.Collapsed;
         }
-
-        PrimaryButtonClick += DeleteGoalDialog_PrimaryButtonClick;
     }
 
-    private void DeleteGoalDialog_PrimaryButtonClick(ContentDialog sender, ContentDialogButtonClickEventArgs args)
+    public ValueTask<bool> SubmitAsync()
     {
         if (_hasBalance)
         {
             if (AssetComboBox.SelectedItem is not Asset selectedAsset)
             {
                 ValidationErrorText.Visibility = Visibility.Visible;
-                args.Cancel = true;
-                return;
+                return new(false);
             }
 
             SelectedRefundAssetId = selectedAsset.Id;
@@ -83,5 +82,6 @@ public sealed partial class DeleteGoalDialog : ContentDialog
         {
             SelectedRefundAssetId = null;
         }
+        return new(true);
     }
 }

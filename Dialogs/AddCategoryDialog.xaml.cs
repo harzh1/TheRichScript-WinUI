@@ -8,14 +8,16 @@ using TheRichScript_WinUI.Services;
 
 namespace TheRichScript_WinUI.Dialogs;
 
-public sealed partial class AddCategoryDialog : ContentDialog
+public sealed partial class AddCategoryDialog : UserControl, IEntryForm
 {
+    public string Title { get; } = "Category & Budget Limit";
+    public string PrimaryButtonText { get; } = "Save Category";
+
     public CreateCategoryRequest? Result { get; private set; }
 
     public AddCategoryDialog(Category? categoryToEdit = null)
     {
         InitializeComponent();
-        RequestedTheme = (App.MainWindowInstance?.Content as FrameworkElement)?.RequestedTheme ?? ElementTheme.Default;
 
         var symbol = "₹";
         try
@@ -51,8 +53,6 @@ public sealed partial class AddCategoryDialog : ContentDialog
             if (categoryToEdit.MonthlyLimit.HasValue) MonthlyLimitNumberBox.Value = categoryToEdit.MonthlyLimit.Value;
             if (categoryToEdit.YearlyLimit.HasValue) YearlyLimitNumberBox.Value = categoryToEdit.YearlyLimit.Value;
         }
-
-        PrimaryButtonClick += AddCategoryDialog_PrimaryButtonClick;
     }
 
     private void ShowError(string message)
@@ -67,35 +67,32 @@ public sealed partial class AddCategoryDialog : ContentDialog
         DialogErrorBar.Message = string.Empty;
     }
 
-    private void AddCategoryDialog_PrimaryButtonClick(ContentDialog sender, ContentDialogButtonClickEventArgs args)
+    public ValueTask<bool> SubmitAsync()
     {
         HideError();
 
         var name = NameBox.Text.Trim().ToUpperInvariant();
         if (string.IsNullOrWhiteSpace(name))
         {
-            args.Cancel = true;
             ShowError("Category Name is required.");
             NameBox.Focus(FocusState.Programmatic);
-            return;
+            return new(false);
         }
 
         var monthly = MonthlyLimitNumberBox.Value;
         if (!double.IsNaN(monthly) && monthly < 0)
         {
-            args.Cancel = true;
             ShowError("Monthly budget limit cannot be negative.");
             MonthlyLimitNumberBox.Focus(FocusState.Programmatic);
-            return;
+            return new(false);
         }
 
         var yearly = YearlyLimitNumberBox.Value;
         if (!double.IsNaN(yearly) && yearly < 0)
         {
-            args.Cancel = true;
             ShowError("Yearly budget limit cannot be negative.");
             YearlyLimitNumberBox.Focus(FocusState.Programmatic);
-            return;
+            return new(false);
         }
 
         Result = new CreateCategoryRequest
@@ -104,5 +101,6 @@ public sealed partial class AddCategoryDialog : ContentDialog
             MonthlyLimit = (!double.IsNaN(monthly) && monthly > 0) ? monthly : null,
             YearlyLimit = (!double.IsNaN(yearly) && yearly > 0) ? yearly : null
         };
+        return new(true);
     }
 }

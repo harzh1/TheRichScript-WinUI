@@ -1,109 +1,103 @@
-<ContentDialog
+<UserControl
     x:Class="TheRichScript_WinUI.Dialogs.AddGoalDialog"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    Title="New Financial Goal"
-    PrimaryButtonText="Save Goal"
-    CloseButtonText="Cancel"
-    CornerRadius="12"
-    DefaultButton="Primary">
+    xmlns:layout="using:TheRichScript_WinUI.Controls"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
-    <ScrollViewer VerticalScrollBarVisibility="Auto" MaxHeight="550">
-        <StackPanel Spacing="14" Width="400">
-            <!-- Validation Error Bar -->
-            <InfoBar x:Name="DialogErrorBar" Severity="Error" IsOpen="False" IsClosable="True" />
+    <StackPanel Spacing="14">
+        <!-- Validation Error Bar -->
+        <InfoBar x:Name="DialogErrorBar" Severity="Error" IsOpen="False" IsClosable="True" />
 
-            <!-- Goal Name -->
-            <StackPanel Spacing="4">
-                <TextBlock Text="Goal Name" Style="{StaticResource StatLabelTextStyle}" />
-                <TextBox x:Name="NameBox" PlaceholderText="e.g. Emergency Fund, New Car, Tokyo Vacation" />
-            </StackPanel>
-
-            <!-- Target Amount -->
-            <StackPanel Spacing="4">
-                <TextBlock x:Name="TargetAmountLabel" Text="Target Amount" Style="{StaticResource StatLabelTextStyle}" />
-                <NumberBox x:Name="TargetAmountNumberBox" Minimum="0" Value="0" SpinButtonPlacementMode="Inline" PlaceholderText="0.00" />
-            </StackPanel>
-
-            <!-- Goal Currency Selector -->
-            <StackPanel Spacing="4">
-                <TextBlock Text="Goal Currency" Style="{StaticResource StatLabelTextStyle}" />
-                <ComboBox x:Name="CurrencyComboBox" DisplayMemberPath="DisplayName" SelectedValuePath="Code" HorizontalAlignment="Stretch" PlaceholderText="Select Currency..." />
-            </StackPanel>
-
-            <!-- Target Completion Date -->
-            <StackPanel Spacing="4">
-                <TextBlock Text="Target Date" Style="{StaticResource StatLabelTextStyle}" />
-                <CalendarDatePicker x:Name="DatePicker" HorizontalAlignment="Stretch" />
-            </StackPanel>
-
-            <!-- Deposit Account (Destination) -->
-            <StackPanel Spacing="4">
-                <TextBlock Text="Deposit Account (Where saved funds are held)" Style="{StaticResource StatLabelTextStyle}" />
-                <ComboBox x:Name="DepositAccountComboBox" HorizontalAlignment="Stretch" DisplayMemberPath="DisplayNameWithBalance" SelectedValuePath="Id" PlaceholderText="Select deposit account..." />
-            </StackPanel>
-
-            <!-- Initial Deposit -->
-            <StackPanel x:Name="InitialDepositPanel" Spacing="4">
-                <TextBlock x:Name="InitialDepositLabel" Text="Initial Deposit (Optional)" Style="{StaticResource StatLabelTextStyle}" />
-                <NumberBox x:Name="InitialDepositNumberBox" Minimum="0" Value="0" SpinButtonPlacementMode="Inline" PlaceholderText="0.00" />
-            </StackPanel>
-
-            <!-- Initial Deposit Cross-Currency FX Notice -->
-            <Border x:Name="InitialDepositFxPanel" Background="{ThemeResource SubtleFillColorSecondaryBrush}" CornerRadius="8" Padding="10" Visibility="Collapsed">
-                <StackPanel Spacing="4">
-                    <TextBlock x:Name="InitialDepositFxText" Text="Currencies differ between source account and goal. Amount debited from source account will be converted to goal currency at live rate." TextWrapping="Wrap" FontSize="11" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                    <TextBlock x:Name="InitialDepositConvertedText" Text="" FontSize="11" FontWeight="SemiBold" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" Visibility="Collapsed" />
-                </StackPanel>
-            </Border>
-
-            <!-- Source Account (For Initial Deposit & Recurring) -->
-            <StackPanel Spacing="4">
-                <TextBlock Text="Source Account (For initial deposit &amp; recurring)" Style="{StaticResource StatLabelTextStyle}" />
-                <ComboBox x:Name="SourceAccountComboBox" HorizontalAlignment="Stretch" DisplayMemberPath="DisplayNameWithBalance" SelectedValuePath="Id" PlaceholderText="Select source account..." />
-            </StackPanel>
-
-            <!-- Recurring Auto-Funding (Optional) -->
-            <Grid ColumnSpacing="12">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="*" />
-                </Grid.ColumnDefinitions>
-
-                <StackPanel Spacing="4">
-                    <TextBlock x:Name="RecurringAmountLabel" Text="Auto-Fund Amount" Style="{StaticResource StatLabelTextStyle}" />
-                    <NumberBox x:Name="RecurringAmountNumberBox" Minimum="0" Value="0" SpinButtonPlacementMode="Inline" PlaceholderText="0.00" />
-                </StackPanel>
-
-                <StackPanel Grid.Column="1" Spacing="4">
-                    <TextBlock Text="Frequency" Style="{StaticResource StatLabelTextStyle}" />
-                    <ComboBox x:Name="FrequencyComboBox" HorizontalAlignment="Stretch" SelectedIndex="2">
-                        <ComboBoxItem Content="Daily" Tag="DAILY" />
-                        <ComboBoxItem Content="Weekly" Tag="WEEKLY" />
-                        <ComboBoxItem Content="Monthly" Tag="MONTHLY" />
-                        <ComboBoxItem Content="Yearly" Tag="YEARLY" />
-                    </ComboBox>
-                </StackPanel>
-            </Grid>
-
-            <!-- Image Attachments (Multi-image Slideshow Support) -->
-            <StackPanel Spacing="6">
-                <Grid>
-                    <TextBlock Text="Goal Inspiration Photos (Slideshow)" Style="{StaticResource StatLabelTextStyle}" />
-                    <Button HorizontalAlignment="Right" Padding="8,3" Click="BrowseImages_Click">
-                        <StackPanel Orientation="Horizontal" Spacing="4">
-                            <FontIcon Glyph="&#xEB9F;" FontSize="11" />
-                            <TextBlock Text="Add Photos" FontSize="11" />
-                        </StackPanel>
-                    </Button>
-                </Grid>
-
-                <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
-                    <StackPanel x:Name="ImageThumbnailsPanel" Orientation="Horizontal" Spacing="8" MinHeight="40">
-                        <TextBlock x:Name="NoImagesText" Text="No photos selected (optional)" Foreground="{ThemeResource TextFillColorTertiaryBrush}" FontSize="11" VerticalAlignment="Center" />
-                    </StackPanel>
-                </ScrollViewer>
-            </StackPanel>
+        <!-- Goal Name -->
+        <StackPanel Spacing="4">
+            <TextBlock Text="Goal Name" Style="{StaticResource StatLabelTextStyle}" />
+            <TextBox x:Name="NameBox" PlaceholderText="e.g. Emergency fund" />
         </StackPanel>
-    </ScrollViewer>
-</ContentDialog>
+
+        <!-- Target Amount -->
+        <StackPanel Spacing="4">
+            <TextBlock x:Name="TargetAmountLabel" Text="Target Amount" Style="{StaticResource StatLabelTextStyle}" />
+            <NumberBox x:Name="TargetAmountNumberBox" Minimum="0" Value="0" SpinButtonPlacementMode="Inline" PlaceholderText="0.00" />
+        </StackPanel>
+
+        <!-- Goal Currency Selector -->
+        <StackPanel Spacing="4">
+            <TextBlock Text="Goal Currency" Style="{StaticResource StatLabelTextStyle}" />
+            <ComboBox x:Name="CurrencyComboBox" DisplayMemberPath="DisplayName" SelectedValuePath="Code" HorizontalAlignment="Stretch" PlaceholderText="Select Currency..." />
+        </StackPanel>
+
+        <!-- Target Completion Date -->
+        <StackPanel Spacing="4">
+            <TextBlock Text="Target Date" Style="{StaticResource StatLabelTextStyle}" />
+            <CalendarDatePicker x:Name="DatePicker" HorizontalAlignment="Stretch" />
+        </StackPanel>
+
+        <!-- Deposit Account (Destination) -->
+        <StackPanel Spacing="4">
+            <TextBlock TextWrapping="Wrap" Text="Deposit Account (Where saved funds are held)" Style="{StaticResource StatLabelTextStyle}" />
+            <ComboBox x:Name="DepositAccountComboBox" HorizontalAlignment="Stretch" DisplayMemberPath="DisplayNameWithBalance" SelectedValuePath="Id" PlaceholderText="Select deposit account..." />
+        </StackPanel>
+
+        <!-- Initial Deposit -->
+        <StackPanel x:Name="InitialDepositPanel" Spacing="4">
+            <TextBlock x:Name="InitialDepositLabel" Text="Initial Deposit (Optional)" Style="{StaticResource StatLabelTextStyle}" />
+            <NumberBox x:Name="InitialDepositNumberBox" Minimum="0" Value="0" SpinButtonPlacementMode="Inline" PlaceholderText="0.00" />
+        </StackPanel>
+
+        <!-- Initial Deposit Cross-Currency FX Notice -->
+        <Border x:Name="InitialDepositFxPanel" Background="{ThemeResource SubtleFillColorSecondaryBrush}" CornerRadius="8" Padding="10" Visibility="Collapsed">
+            <StackPanel Spacing="4">
+                <TextBlock x:Name="InitialDepositFxText" Text="Currencies differ between source account and goal. Amount debited from source account will be converted to goal currency at live rate." TextWrapping="Wrap" FontSize="11" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                <TextBlock x:Name="InitialDepositConvertedText" Text="" FontSize="11" FontWeight="SemiBold" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" Visibility="Collapsed" />
+            </StackPanel>
+        </Border>
+
+        <!-- Source Account (For Initial Deposit & Recurring) -->
+        <StackPanel Spacing="4">
+            <TextBlock TextWrapping="Wrap" Text="Source Account (For initial deposit &amp; recurring)" Style="{StaticResource StatLabelTextStyle}" />
+            <ComboBox x:Name="SourceAccountComboBox" HorizontalAlignment="Stretch" DisplayMemberPath="DisplayNameWithBalance" SelectedValuePath="Id" PlaceholderText="Select source account..." />
+        </StackPanel>
+
+        <!-- Recurring Auto-Funding (Optional) -->
+        <Grid layout:ResponsiveGrid.Mode="Fields" ColumnSpacing="12">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+
+            <StackPanel Spacing="4">
+                <TextBlock x:Name="RecurringAmountLabel" Text="Auto-Fund Amount" Style="{StaticResource StatLabelTextStyle}" />
+                <NumberBox x:Name="RecurringAmountNumberBox" Minimum="0" Value="0" SpinButtonPlacementMode="Inline" PlaceholderText="0.00" />
+            </StackPanel>
+
+            <StackPanel Grid.Column="1" Spacing="4">
+                <TextBlock Text="Frequency" Style="{StaticResource StatLabelTextStyle}" />
+                <ComboBox x:Name="FrequencyComboBox" HorizontalAlignment="Stretch" SelectedIndex="2">
+                    <ComboBoxItem Content="Daily" Tag="DAILY" />
+                    <ComboBoxItem Content="Weekly" Tag="WEEKLY" />
+                    <ComboBoxItem Content="Monthly" Tag="MONTHLY" />
+                    <ComboBoxItem Content="Yearly" Tag="YEARLY" />
+                </ComboBox>
+            </StackPanel>
+        </Grid>
+
+        <!-- Image Attachments (Multi-image Slideshow Support) -->
+        <StackPanel Spacing="6">
+            <layout:WrapRow>
+                <TextBlock TextWrapping="Wrap" Text="Goal Inspiration Photos (Slideshow)" Style="{StaticResource StatLabelTextStyle}" />
+                <Button HorizontalAlignment="Right" Padding="8,3" Click="BrowseImages_Click">
+                    <StackPanel Orientation="Horizontal" Spacing="4">
+                        <FontIcon Glyph="&#xEB9F;" FontSize="11" />
+                        <TextBlock Text="Add Photos" FontSize="11" />
+                    </StackPanel>
+                </Button>
+            </layout:WrapRow>
+
+            <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+                <StackPanel x:Name="ImageThumbnailsPanel" Orientation="Horizontal" Spacing="8" MinHeight="40">
+                    <TextBlock x:Name="NoImagesText" Text="No photos selected (optional)" Foreground="{ThemeResource TextFillColorTertiaryBrush}" FontSize="11" VerticalAlignment="Center" />
+                </StackPanel>
+            </ScrollViewer>
+        </StackPanel>
+    </StackPanel>
+</UserControl>

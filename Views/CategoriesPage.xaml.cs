@@ -36,13 +36,9 @@ public sealed partial class CategoriesPage : Page
         var dialogService = App.GetService<IDialogService>();
         var busy = App.GetService<IBusyIndicatorService>();
 
-        var dialog = new AddCategoryDialog
-        {
-            XamlRoot = this.XamlRoot
-        };
+        var dialog = new AddCategoryDialog();
 
-        var result = await dialog.ShowAsync();
-        if (result == ContentDialogResult.Primary && dialog.Result != null)
+        if (IsLoaded && await dialog.ShowInPaneAsync() && dialog.Result != null)
         {
             using (busy?.BeginBusy("Creating category limit..."))
             {
@@ -69,13 +65,9 @@ public sealed partial class CategoriesPage : Page
             var dialogService = App.GetService<IDialogService>();
             var busy = App.GetService<IBusyIndicatorService>();
 
-            var dialog = new AddCategoryDialog(category)
-            {
-                XamlRoot = this.XamlRoot
-            };
+            var dialog = new AddCategoryDialog(category);
 
-            var result = await dialog.ShowAsync();
-            if (result == ContentDialogResult.Primary && dialog.Result != null)
+            if (IsLoaded && await dialog.ShowInPaneAsync() && dialog.Result != null)
             {
                 using (busy?.BeginBusy($"Updating category '{category.Name}'..."))
                 {

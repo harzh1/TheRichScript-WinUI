@@ -1,4 +1,6 @@
 <Page
+    xmlns:workspace="using:TheRichScript_WinUI.Views"
+    workspace:WorkspaceHeader.Title="Quick add templates"
     x:Class="TheRichScript_WinUI.Views.TemplatesPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
@@ -9,18 +11,16 @@
     xmlns:vm="using:TheRichScript_WinUI.ViewModels"
     mc:Ignorable="d">
 
+    <workspace:WorkspaceHeader.Actions>
+        <Button Style="{StaticResource SmallHeaderAccentButtonStyle}" Content="+ New template"
+                HorizontalAlignment="Left" Click="AddQuickAdd_Click"/>
+    </workspace:WorkspaceHeader.Actions>
+
     <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="24,16,24,24">
         <StackPanel Spacing="16" MaxWidth="1400" HorizontalAlignment="Stretch">
-
-            <Grid>
-                <TextBlock Text="Quick add templates" Style="{StaticResource PageHeaderTextStyle}" FontSize="22"/>
-                <Button Style="{StaticResource SmallHeaderAccentButtonStyle}" Content="+ New template"
-                        HorizontalAlignment="Right" Click="AddQuickAdd_Click"/>
-            </Grid>
-            <ProgressBar IsIndeterminate="True" Visibility="{x:Bind ViewModel.IsLoading, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}}"/>
             <Border Style="{StaticResource FluentCardStyle}" Padding="16,14">
                 <StackPanel Spacing="12">
-                    <TextBlock Text="Create a template here, then use Quick add on the Dashboard to record a transaction." Foreground="{ThemeResource TextFillColorSecondaryBrush}" FontSize="12" Visibility="{x:Bind ViewModel.ManualPlans.Count, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}, ConverterParameter=Inverse}" />
+                    <TextBlock TextWrapping="Wrap" Text="Create a template here, then use Quick add on the Dashboard to record a transaction." Foreground="{ThemeResource TextFillColorSecondaryBrush}" FontSize="12" Visibility="{x:Bind ViewModel.ManualPlans.Count, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}, ConverterParameter=Inverse}" />
 
                     <!-- StaggeredLayout for Quick Add Templates -->
                     <ItemsControl ItemsSource="{x:Bind ViewModel.ManualPlans, Mode=OneWay}">
@@ -33,16 +33,17 @@
                             <DataTemplate x:DataType="models:PlannedExpense">
                                 <Border Style="{StaticResource FluentSubtleCardStyle}" Padding="14,12" CornerRadius="8">
                                     <StackPanel Spacing="8">
-                                        <Grid>
+                                        <Grid ColumnSpacing="8">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                            </Grid.ColumnDefinitions>
                                             <Border Background="{ThemeResource SubtleFillColorSecondaryBrush}" CornerRadius="4" Padding="6,2" HorizontalAlignment="Left" VerticalAlignment="Center">
-                                                <TextBlock Text="{x:Bind Category}" FontSize="9" FontWeight="SemiBold" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                                <TextBlock Text="{x:Bind Category}" TextTrimming="CharacterEllipsis" FontSize="9" FontWeight="SemiBold" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                                             </Border>
                                             <!-- 3-Dots Options Menu -->
-                                            <Button HorizontalAlignment="Right"
-                                                    Padding="4"
-                                                    Background="Transparent"
-                                                    BorderThickness="0"
-                                                    CornerRadius="4"
+                                            <Button Grid.Column="1" HorizontalAlignment="Right"
+                                                    Style="{StaticResource RowOptionsButtonStyle}"
                                                     VerticalAlignment="Center"
                                                     ToolTipService.ToolTip="Options">
                                                 <FontIcon Glyph="&#xE712;" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />

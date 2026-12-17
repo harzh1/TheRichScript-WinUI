@@ -9,8 +9,11 @@ using TheRichScript_WinUI.Services;
 
 namespace TheRichScript_WinUI.Dialogs;
 
-public sealed partial class AddAssetDialog : ContentDialog
+public sealed partial class AddAssetDialog : UserControl, IEntryForm
 {
+    public string Title { get; } = "Add Account / Asset";
+    public string PrimaryButtonText { get; } = "Save Asset";
+
     private const string CreateNewTypeOption = "+ Add New Asset Type...";
 
     private static readonly string[] DefaultCommonTypes =
@@ -28,7 +31,6 @@ public sealed partial class AddAssetDialog : ContentDialog
     public AddAssetDialog(List<string>? existingTypes, Asset? assetToEdit = null)
     {
         InitializeComponent();
-        RequestedTheme = (App.MainWindowInstance?.Content as FrameworkElement)?.RequestedTheme ?? ElementTheme.Default;
 
         // Build list starting with common types requested by user
         var typeList = new List<string>(DefaultCommonTypes);
@@ -104,8 +106,6 @@ public sealed partial class AddAssetDialog : ContentDialog
 
         NumericInputHelper.Attach(ValueNumberBox, allowDecimals: true, allowNegative: false);
         NumericInputHelper.Attach(QuantityNumberBox, allowDecimals: true, allowNegative: false);
-
-        PrimaryButtonClick += AddAssetDialog_PrimaryButtonClick;
     }
 
     private void ShowError(string message)
@@ -170,17 +170,16 @@ public sealed partial class AddAssetDialog : ContentDialog
         }
     }
 
-    private void AddAssetDialog_PrimaryButtonClick(ContentDialog sender, ContentDialogButtonClickEventArgs args)
+    public ValueTask<bool> SubmitAsync()
     {
         HideError();
 
         var name = NameBox.Text.Trim();
         if (string.IsNullOrWhiteSpace(name))
         {
-            args.Cancel = true;
             ShowError("Asset / Account Name is required.");
             NameBox.Focus(FocusState.Programmatic);
-            return;
+            return new(false);
         }
 
         string type;
@@ -189,10 +188,9 @@ public sealed partial class AddAssetDialog : ContentDialog
             type = NewTypeTextBox.Text.Trim();
             if (string.IsNullOrWhiteSpace(type))
             {
-                args.Cancel = true;
                 ShowError("Please enter the new asset type.");
                 NewTypeTextBox.Focus(FocusState.Programmatic);
-                return;
+                return new(false);
             }
         }
         else
@@ -202,28 +200,25 @@ public sealed partial class AddAssetDialog : ContentDialog
 
         if (string.IsNullOrWhiteSpace(type))
         {
-            args.Cancel = true;
             ShowError("Please select an asset type.");
             TypeComboBox.Focus(FocusState.Programmatic);
-            return;
+            return new(false);
         }
 
         var value = ValueNumberBox.Value;
         if (double.IsNaN(value) || value < 0)
         {
-            args.Cancel = true;
             ShowError("Please enter a valid balance / value (0 or greater).");
             ValueNumberBox.Focus(FocusState.Programmatic);
-            return;
+            return new(false);
         }
 
         var qty = QuantityNumberBox.Value;
         if (!double.IsNaN(qty) && qty < 0)
         {
-            args.Cancel = true;
             ShowError("Quantity cannot be negative.");
             QuantityNumberBox.Focus(FocusState.Programmatic);
-            return;
+            return new(false);
         }
 
         var selectedCurrency = CurrencyComboBox.SelectedValue as string;
@@ -234,10 +229,9 @@ public sealed partial class AddAssetDialog : ContentDialog
 
         if (string.IsNullOrWhiteSpace(selectedCurrency))
         {
-            args.Cancel = true;
             ShowError("Please select a currency.");
             CurrencyComboBox.Focus(FocusState.Programmatic);
-            return;
+            return new(false);
         }
 
         Result = new CreateAssetRequest
@@ -248,5 +242,6 @@ public sealed partial class AddAssetDialog : ContentDialog
             Quantity = double.IsNaN(qty) ? null : qty,
             Currency = selectedCurrency
         };
+        return new(true);
     }
 }

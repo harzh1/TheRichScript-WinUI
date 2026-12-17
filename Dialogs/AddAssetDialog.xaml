@@ -1,48 +1,41 @@
-<ContentDialog
+<UserControl
     x:Class="TheRichScript_WinUI.Dialogs.AddAssetDialog"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    Title="Add Account / Asset"
-    PrimaryButtonText="Save Asset"
-    CloseButtonText="Cancel"
-    CornerRadius="12"
-    DefaultButton="Primary">
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
-    <ScrollViewer VerticalScrollBarVisibility="Auto" MaxHeight="550">
-        <StackPanel Spacing="16" Width="400">
-            <!-- Validation Error Bar -->
-            <InfoBar x:Name="DialogErrorBar" Severity="Error" IsOpen="False" IsClosable="True" />
+    <StackPanel Spacing="16">
+        <!-- Validation Error Bar -->
+        <InfoBar x:Name="DialogErrorBar" Severity="Error" IsOpen="False" IsClosable="True" />
 
-            <!-- Asset Name -->
-            <StackPanel Spacing="6">
-                <TextBlock Text="Asset / Account Name" Style="{StaticResource StatLabelTextStyle}" />
-                <TextBox x:Name="NameBox" PlaceholderText="e.g. HDFC Salary Account, Zerodha Portfolio, Cash" />
-            </StackPanel>
-
-            <!-- Asset Type (Dropdown with common types + Add New Type option) -->
-            <StackPanel x:Name="TypePanel" Spacing="6">
-                <TextBlock Text="Asset Type" Style="{StaticResource StatLabelTextStyle}" />
-                <ComboBox x:Name="TypeComboBox" PlaceholderText="Choose an asset type..." HorizontalAlignment="Stretch" SelectionChanged="TypeComboBox_SelectionChanged" />
-                <TextBox x:Name="NewTypeTextBox" PlaceholderText="Enter new asset type (e.g. STOCKS, COMMODITY)..." Visibility="Collapsed" />
-            </StackPanel>
-
-            <!-- Currency Selector (Dropdown with all currencies) -->
-            <StackPanel Spacing="6">
-                <TextBlock Text="Currency" Style="{StaticResource StatLabelTextStyle}" />
-                <ComboBox x:Name="CurrencyComboBox" DisplayMemberPath="DisplayName" SelectedValuePath="Code" HorizontalAlignment="Stretch" PlaceholderText="Select Currency..." />
-            </StackPanel>
-
-            <!-- Initial Value / Balance -->
-            <StackPanel Spacing="6">
-                <TextBlock x:Name="ValueLabel" Text="Current Value / Balance" Style="{StaticResource StatLabelTextStyle}" />
-                <NumberBox x:Name="ValueNumberBox" PlaceholderText="0.00" SpinButtonPlacementMode="Inline" />
-            </StackPanel>
-
-            <!-- Quantity (Optional, Empty by default) -->
-            <StackPanel Spacing="6">
-                <TextBlock Text="Quantity / Units (Optional)" Style="{StaticResource StatLabelTextStyle}" />
-                <NumberBox x:Name="QuantityNumberBox" PlaceholderText="e.g. 10.5 (Optional)" SpinButtonPlacementMode="Inline" />
-            </StackPanel>
+        <!-- Asset Name -->
+        <StackPanel Spacing="6">
+            <TextBlock Text="Asset / Account Name" Style="{StaticResource StatLabelTextStyle}" />
+            <TextBox x:Name="NameBox" PlaceholderText="e.g. Salary account" />
         </StackPanel>
-    </ScrollViewer>
-</ContentDialog>
+
+        <!-- Asset Type (Dropdown with common types + Add New Type option) -->
+        <StackPanel x:Name="TypePanel" Spacing="6">
+            <TextBlock Text="Asset Type" Style="{StaticResource StatLabelTextStyle}" />
+            <ComboBox x:Name="TypeComboBox" PlaceholderText="Choose an asset type..." HorizontalAlignment="Stretch" SelectionChanged="TypeComboBox_SelectionChanged" />
+            <TextBox x:Name="NewTypeTextBox" PlaceholderText="New type, e.g. Stocks" Visibility="Collapsed" />
+        </StackPanel>
+
+        <!-- Currency Selector (Dropdown with all currencies) -->
+        <StackPanel Spacing="6">
+            <TextBlock Text="Currency" Style="{StaticResource StatLabelTextStyle}" />
+            <ComboBox x:Name="CurrencyComboBox" DisplayMemberPath="DisplayName" SelectedValuePath="Code" HorizontalAlignment="Stretch" PlaceholderText="Select Currency..." />
+        </StackPanel>
+
+        <!-- Initial Value / Balance -->
+        <StackPanel Spacing="6">
+            <TextBlock x:Name="ValueLabel" Text="Current Value / Balance" Style="{StaticResource StatLabelTextStyle}" />
+            <NumberBox x:Name="ValueNumberBox" PlaceholderText="0.00" SpinButtonPlacementMode="Inline" />
+        </StackPanel>
+
+        <!-- Quantity (Optional, Empty by default) -->
+        <StackPanel Spacing="6">
+            <TextBlock Text="Quantity / Units (Optional)" Style="{StaticResource StatLabelTextStyle}" />
+            <NumberBox x:Name="QuantityNumberBox" PlaceholderText="e.g. 10.5 (Optional)" SpinButtonPlacementMode="Inline" />
+        </StackPanel>
+    </StackPanel>
+</UserControl>

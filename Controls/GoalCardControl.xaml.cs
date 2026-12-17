@@ -265,16 +265,19 @@ public sealed partial class GoalCardControl : UserControl
     private List<string>? _imageSource;
     private bool _imagesInitialized;
 
+    private static readonly Windows.UI.ViewManagement.UISettings Motion = new();
+
     private void StartSlideshow()
     {
         StopSlideshow();
-        if (IsLoaded && _images.Count > 1)
+        if (IsLoaded && _images.Count > 1 && Motion.AnimationsEnabled)
         {
             // Calm 3.5s cycle: 1.2s smooth slow sliding + 2.3s display
             _slideshowTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(3.5) };
             _slideshowTimer.Tick += (s, e) =>
             {
-                SlideToNextImage();
+                if (Motion.AnimationsEnabled) SlideToNextImage();
+                else StopSlideshow();
             };
             _slideshowTimer.Start();
         }

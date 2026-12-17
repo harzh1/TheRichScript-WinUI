@@ -42,13 +42,9 @@ public sealed partial class TemplatesPage : Page
         List<Asset> assets = dataCache?.CachedAssets ?? (await App.GetService<IAssetService>().GetAssetsAsync()).Data ?? new();
         List<string> cats = dataCache?.CachedCategories?.Select(c => c.Name).ToList() ?? (await App.GetService<ICategoryService>().GetCategoriesAsync()).Data?.Select(c => c.Name).ToList() ?? new();
 
-        var dialog = new AddPlanDialog(assets, cats, defaultType: "MANUAL")
-        {
-            XamlRoot = this.XamlRoot
-        };
+        var dialog = new AddPlanDialog(assets, cats, defaultType: "MANUAL");
 
-        var result = await dialog.ShowAsync();
-        if (result == ContentDialogResult.Primary && dialog.Result != null)
+        if (IsLoaded && await dialog.ShowInPaneAsync() && dialog.Result != null)
         {
             using (busy?.BeginBusy("Creating template..."))
             {
@@ -78,13 +74,9 @@ public sealed partial class TemplatesPage : Page
             List<Asset> assets = dataCache?.CachedAssets ?? (await App.GetService<IAssetService>().GetAssetsAsync()).Data ?? new();
             List<string> cats = dataCache?.CachedCategories?.Select(c => c.Name).ToList() ?? (await App.GetService<ICategoryService>().GetCategoriesAsync()).Data?.Select(c => c.Name).ToList() ?? new();
 
-            var dialog = new AddPlanDialog(assets, cats, defaultType: "MANUAL", existingPlan: plan)
-            {
-                XamlRoot = this.XamlRoot
-            };
+            var dialog = new AddPlanDialog(assets, cats, defaultType: "MANUAL", existingPlan: plan);
 
-            var result = await dialog.ShowAsync();
-            if (result == ContentDialogResult.Primary && dialog.Result != null)
+            if (IsLoaded && await dialog.ShowInPaneAsync() && dialog.Result != null)
             {
                 using (busy?.BeginBusy("Updating template..."))
                 {

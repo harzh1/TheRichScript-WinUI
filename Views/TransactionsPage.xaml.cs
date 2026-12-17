@@ -16,6 +16,13 @@ public sealed partial class TransactionsPage : Page
 {
     public TransactionsViewModel ViewModel { get; }
 
+    private readonly Helpers.RowMenu _rowMenu;
+
+    private void RowContextRequested(UIElement sender, Microsoft.UI.Xaml.Input.ContextRequestedEventArgs args) =>
+        _rowMenu.Open((FrameworkElement)sender, args);
+
+    private void OpenRowOptions(object sender, RoutedEventArgs args) => _rowMenu.Open((FrameworkElement)sender);
+
     public TransactionsPage()
     {
         ViewModel = App.GetService<TransactionsViewModel>();
@@ -23,6 +30,7 @@ public sealed partial class TransactionsPage : Page
         Loaded += (_, _) => ViewModel.Attach();
         Unloaded += (_, _) => ViewModel.Detach();
         NavigationCacheMode = Microsoft.UI.Xaml.Navigation.NavigationCacheMode.Enabled;
+        _rowMenu = new("Transaction", EditTx_Click, DeleteTx_Click);
         InitializeComponent();
 
         Loaded += TransactionsPage_Loaded;
@@ -48,77 +56,11 @@ public sealed partial class TransactionsPage : Page
         }
     }
 
-    private async void AddTransaction_Click(object sender, RoutedEventArgs e)
+    private void AddTransaction_Click(object sender, RoutedEventArgs e) => ShellPage.Current?.OpenEntry();
+
+    private void EditTx_Click(object sender, RoutedEventArgs e)
     {
-        var dataCache = App.GetService<IDataCacheService>();
-        var txService = App.GetService<ITransactionService>();
-        var dialogService = App.GetService<IDialogService>();
-        var busy = App.GetService<IBusyIndicatorService>();
-
-        List<Asset> assets = dataCache?.CachedAssets ?? (await App.GetService<IAssetService>().GetAssetsAsync()).Data ?? new();
-        List<string> cats = dataCache?.CachedCategories?.Select(c => c.Name).ToList() ?? (await App.GetService<ICategoryService>().GetCategoriesAsync()).Data?.Select(c => c.Name).ToList() ?? new();
-        List<IncomeSource> incomeSources = dataCache?.CachedIncomeSources ?? (await App.GetService<IIncomeSourceService>().GetIncomeSourcesAsync()).Data ?? new();
-
-        var dialog = new AddTransactionDialog(assets, cats, incomeSources)
-        {
-            XamlRoot = this.XamlRoot
-        };
-
-        var result = await dialog.ShowAsync();
-        if (result == ContentDialogResult.Primary && dialog.Result != null)
-        {
-            using (busy?.BeginBusy("Adding transaction..."))
-            {
-                var createResp = await txService.CreateTransactionAsync(dialog.Result);
-                if (createResp.Success)
-                {
-                    dataCache?.Invalidate(DataCacheType.Transactions | DataCacheType.Assets | DataCacheType.Analytics);
-                    await ViewModel.LoadTransactionsAsync();
-                }
-                else
-                {
-                    await dialogService.ShowErrorAsync(createResp.Error ?? "Failed to create transaction.");
-                }
-            }
-        }
-    }
-
-    private async void EditTx_Click(object sender, RoutedEventArgs e)
-    {
-        if ((sender as FrameworkElement)?.Tag is Transaction tx)
-        {
-            var dataCache = App.GetService<IDataCacheService>();
-            var txService = App.GetService<ITransactionService>();
-            var dialogService = App.GetService<IDialogService>();
-            var busy = App.GetService<IBusyIndicatorService>();
-
-            List<Asset> assets = dataCache?.CachedAssets ?? (await App.GetService<IAssetService>().GetAssetsAsync()).Data ?? new();
-            List<string> cats = dataCache?.CachedCategories?.Select(c => c.Name).ToList() ?? (await App.GetService<ICategoryService>().GetCategoriesAsync()).Data?.Select(c => c.Name).ToList() ?? new();
-            List<IncomeSource> incomeSources = dataCache?.CachedIncomeSources ?? (await App.GetService<IIncomeSourceService>().GetIncomeSourcesAsync()).Data ?? new();
-
-            var dialog = new AddTransactionDialog(assets, cats, incomeSources, tx)
-            {
-                XamlRoot = this.XamlRoot
-            };
-
-            var result = await dialog.ShowAsync();
-            if (result == ContentDialogResult.Primary && dialog.UpdateResult != null)
-            {
-                using (busy?.BeginBusy("Updating transaction..."))
-                {
-                    var updateResp = await txService.UpdateTransactionAsync(tx.Id, dialog.UpdateResult);
-                    if (updateResp.Success)
-                    {
-                        dataCache?.Invalidate(DataCacheType.Transactions | DataCacheType.Assets | DataCacheType.Analytics);
-                        await ViewModel.LoadTransactionsAsync(resetPage: true);
-                    }
-                    else
-                    {
-                        await dialogService.ShowErrorAsync(updateResp.Error ?? "Failed to update transaction.");
-                    }
-                }
-            }
-        }
+        if (sender is FrameworkElement { Tag: Transaction tx }) ShellPage.Current?.OpenEntry(existing: tx);
     }
 
     private async void DeleteTx_Click(object sender, RoutedEventArgs e)

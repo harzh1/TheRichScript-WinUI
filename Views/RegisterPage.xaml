@@ -1,6 +1,7 @@
 <Page
     x:Class="TheRichScript_WinUI.Views.RegisterPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:layout="using:TheRichScript_WinUI.Controls"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
@@ -10,10 +11,10 @@
     <Grid Background="Transparent">
         <ScrollViewer VerticalScrollBarVisibility="Auto">
             <Border
-                HorizontalAlignment="Center"
+                HorizontalAlignment="Stretch"
                 VerticalAlignment="Center"
-                Width="460"
-                Margin="0,30,0,30"
+                MaxWidth="460"
+                Margin="12,24,12,24"
                 Style="{StaticResource FluentCardStyle}"
                 Padding="32,28">
 
@@ -24,7 +25,7 @@
                                Width="52" Height="52"
                                HorizontalAlignment="Center" />
                         <TextBlock Text="Create Account" Style="{StaticResource PageHeaderTextStyle}" HorizontalAlignment="Center" />
-                        <TextBlock Text="Start tracking your finances with native Windows speed" Foreground="{ThemeResource TextFillColorSecondaryBrush}" FontSize="13" HorizontalAlignment="Center" />
+                        <TextBlock TextWrapping="Wrap" TextAlignment="Center" Text="Start tracking your finances with native Windows speed" Foreground="{ThemeResource TextFillColorSecondaryBrush}" FontSize="13" HorizontalAlignment="Center" />
                     </StackPanel>
 
                     <!-- Error InfoBar -->
@@ -38,7 +39,7 @@
                     <!-- Form Fields -->
                     <StackPanel Spacing="14">
                         <!-- Name Row -->
-                        <Grid ColumnSpacing="12">
+                        <Grid layout:ResponsiveGrid.Mode="Fields" ColumnSpacing="12">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="*" />
@@ -68,7 +69,7 @@
                         </StackPanel>
 
                         <!-- Country & Currency -->
-                        <Grid ColumnSpacing="12">
+                        <Grid layout:ResponsiveGrid.Mode="Fields" ColumnSpacing="12">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="*" />
@@ -119,10 +120,10 @@
 
                     <!-- Back to Login -->
                     <StackPanel Spacing="8" HorizontalAlignment="Center">
-                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Spacing="4">
+                        <layout:WrapRow HorizontalAlignment="Center" Spacing="4" Distribute="False">
                             <TextBlock Text="Already registered?" Foreground="{ThemeResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" />
                             <HyperlinkButton Content="Sign In" Command="{x:Bind ViewModel.NavigateToLoginCommand}" Padding="4,2" />
-                        </StackPanel>
+                        </layout:WrapRow>
 
                         <!-- Company Brand -->
                         <TextBlock Text="Crafted by Santara" FontSize="11" Foreground="{ThemeResource TextFillColorTertiaryBrush}" HorizontalAlignment="Center" />

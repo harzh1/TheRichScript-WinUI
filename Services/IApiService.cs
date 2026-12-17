@@ -24,7 +24,7 @@ public interface IApiService
     void SetAuthToken(string? token);
     string? GetAuthToken();
     void SetTokenRefreshHandler(Func<Task<bool>> refreshHandler, Action onSessionExpired);
-    Task<ApiResponse<T>> GetAsync<T>(string endpoint);
+    Task<ApiResponse<T>> GetAsync<T>(string endpoint, CancellationToken cancellationToken = default);
     Task<ApiResponse<T>> PostAsync<T>(string endpoint, object? body = null);
     Task<ApiResponse<T>> PutAsync<T>(string endpoint, object? body = null);
     Task<ApiResponse<T>> DeleteAsync<T>(string endpoint, object? body = null);
@@ -86,17 +86,18 @@ public class ApiService : IApiService
         return new Uri($"{baseUrl}/{cleanEndpoint}");
     }
 
-    public async Task<ApiResponse<T>> GetAsync<T>(string endpoint) => await GetInternalAsync<T>(endpoint, isRetry: false);
+    public async Task<ApiResponse<T>> GetAsync<T>(string endpoint, CancellationToken cancellationToken = default) => await GetInternalAsync<T>(endpoint, false, cancellationToken);
 
-    private async Task<ApiResponse<T>> GetInternalAsync<T>(string endpoint, bool isRetry)
+    private async Task<ApiResponse<T>> GetInternalAsync<T>(string endpoint, bool isRetry, CancellationToken cancellationToken)
     {
         try
         {
             var uri = GetUri(endpoint);
             LogHttp($"GET {uri}");
-            using var response = await _httpClient.GetAsync(uri);
-            return await HandleResponseAsync<T>(response, $"GET {uri}", isRetry ? null : () => GetInternalAsync<T>(endpoint, true));
+            using var response = await _httpClient.GetAsync(uri, cancellationToken);
+            return await HandleResponseAsync<T>(response, $"GET {uri}", isRetry ? null : () => GetInternalAsync<T>(endpoint, true, cancellationToken));
         }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
         catch (Exception ex)
         {
             LogHttp($"GET {endpoint} EXCEPTION: {ex.GetType()}: {ex.Message}");

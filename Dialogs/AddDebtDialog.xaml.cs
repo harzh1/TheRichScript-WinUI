@@ -8,8 +8,11 @@ using TheRichScript_WinUI.Services;
 
 namespace TheRichScript_WinUI.Dialogs;
 
-public sealed partial class AddDebtDialog : ContentDialog
+public sealed partial class AddDebtDialog : UserControl, IEntryForm
 {
+    public string Title { get; } = "Record Debt / Loan";
+    public string PrimaryButtonText { get; } = "Save Record";
+
     public CreateDebtRequest? Result { get; private set; }
     public UpdateDebtRequest? UpdateResult { get; private set; }
 
@@ -21,7 +24,6 @@ public sealed partial class AddDebtDialog : ContentDialog
     public AddDebtDialog(List<Asset> assets, List<Contact>? contacts = null, Debt? existingDebt = null)
     {
         InitializeComponent();
-        RequestedTheme = (App.MainWindowInstance?.Content as FrameworkElement)?.RequestedTheme ?? ElementTheme.Default;
 
         _contacts = contacts ?? new List<Contact>();
         _existingDebt = existingDebt;
@@ -97,8 +99,6 @@ public sealed partial class AddDebtDialog : ContentDialog
         NumericInputHelper.Attach(AmountNumberBox, allowDecimals: true, allowNegative: false);
         NumericInputHelper.Attach(AssetImpactNumberBox, allowDecimals: true, allowNegative: false);
         NumericInputHelper.Attach(ExchangeRateNumberBox, allowDecimals: true, allowNegative: false);
-
-        PrimaryButtonClick += AddDebtDialog_PrimaryButtonClick;
     }
 
     private void ShowError(string message)
@@ -274,34 +274,31 @@ public sealed partial class AddDebtDialog : ContentDialog
         }
     }
 
-    private void AddDebtDialog_PrimaryButtonClick(ContentDialog sender, ContentDialogButtonClickEventArgs args)
+    public ValueTask<bool> SubmitAsync()
     {
         HideError();
 
         var person = PersonBox.Text.Trim();
         if (string.IsNullOrWhiteSpace(person))
         {
-            args.Cancel = true;
             ShowError("Person / Contact Name is required.");
             PersonBox.Focus(FocusState.Programmatic);
-            return;
+            return new(false);
         }
 
         var amount = AmountNumberBox.Value;
         if (double.IsNaN(amount) || amount <= 0)
         {
-            args.Cancel = true;
             ShowError("Please enter a valid amount greater than 0.");
             AmountNumberBox.Focus(FocusState.Programmatic);
-            return;
+            return new(false);
         }
 
         if (AssetComboBox.SelectedItem is not Asset selectedAsset)
         {
-            args.Cancel = true;
             ShowError("Please select an Associated Account / Asset.");
             AssetComboBox.Focus(FocusState.Programmatic);
-            return;
+            return new(false);
         }
 
         var isLent = (TypeRadioButtons.SelectedItem as RadioButton)?.Tag?.ToString() == "LENT";
@@ -316,10 +313,9 @@ public sealed partial class AddDebtDialog : ContentDialog
 
         if (string.IsNullOrWhiteSpace(selectedCurrency))
         {
-            args.Cancel = true;
             ShowError("Please select a debt currency.");
             CurrencyComboBox.Focus(FocusState.Programmatic);
-            return;
+            return new(false);
         }
 
         double? exchangeRate = null;
@@ -330,10 +326,9 @@ public sealed partial class AddDebtDialog : ContentDialog
             {
                 if (er <= 0)
                 {
-                    args.Cancel = true;
                     ShowError("Exchange rate must be greater than 0.");
                     ExchangeRateNumberBox.Focus(FocusState.Programmatic);
-                    return;
+                    return new(false);
                 }
                 exchangeRate = er;
             }
@@ -369,5 +364,6 @@ public sealed partial class AddDebtDialog : ContentDialog
                 ContactId = contactId
             };
         }
+        return new(true);
     }
 }

@@ -54,13 +54,9 @@ public sealed partial class GoalsPage : Page
 
         List<Asset> assets = dataCache?.CachedAssets ?? (await App.GetService<IAssetService>().GetAssetsAsync()).Data ?? new();
 
-        var dialog = new AddGoalDialog(assets)
-        {
-            XamlRoot = this.XamlRoot
-        };
+        var dialog = new AddGoalDialog(assets);
 
-        var result = await dialog.ShowAsync();
-        if (result == ContentDialogResult.Primary && dialog.Result != null)
+        if (IsLoaded && await dialog.ShowInPaneAsync() && dialog.Result != null)
         {
             using (busy?.BeginBusy("Creating financial goal..."))
             {
@@ -95,13 +91,9 @@ public sealed partial class GoalsPage : Page
             return;
         }
 
-        var dialog = new FundGoalDialog(goal, assets)
-        {
-            XamlRoot = this.XamlRoot
-        };
+        var dialog = new FundGoalDialog(goal, assets);
 
-        var result = await dialog.ShowAsync();
-        if (result == ContentDialogResult.Primary && dialog.Result != null)
+        if (IsLoaded && await dialog.ShowInPaneAsync() && dialog.Result != null)
         {
             using (busy?.BeginBusy($"Depositing {ViewModel.CurrencySymbol}{dialog.Result.Amount:N2} to '{goal.Name}'..."))
             {
@@ -138,13 +130,9 @@ public sealed partial class GoalsPage : Page
 
         List<Asset> assets = dataCache?.CachedAssets ?? (await App.GetService<IAssetService>().GetAssetsAsync()).Data ?? new();
 
-        var dialog = new AddGoalDialog(assets, goal)
-        {
-            XamlRoot = this.XamlRoot
-        };
+        var dialog = new AddGoalDialog(assets, goal);
 
-        var result = await dialog.ShowAsync();
-        if (result == ContentDialogResult.Primary && dialog.UpdateResult != null)
+        if (IsLoaded && await dialog.ShowInPaneAsync() && dialog.UpdateResult != null)
         {
             using (busy?.BeginBusy($"Updating goal '{goal.Name}'..."))
             {

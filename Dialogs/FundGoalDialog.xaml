@@ -1,14 +1,9 @@
-<ContentDialog
+<UserControl
     x:Class="TheRichScript_WinUI.Dialogs.FundGoalDialog"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    Title="Add Funds to Goal"
-    PrimaryButtonText="Deposit Funds"
-    CloseButtonText="Cancel"
-    CornerRadius="12"
-    DefaultButton="Primary">
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
-    <StackPanel Spacing="16" Width="380">
+    <StackPanel Spacing="16">
         <!-- Validation Error Bar -->
         <InfoBar x:Name="DialogErrorBar" Severity="Error" IsOpen="False" IsClosable="True" />
 
@@ -49,4 +44,4 @@
             </StackPanel>
         </Border>
     </StackPanel>
-</ContentDialog>
+</UserControl>

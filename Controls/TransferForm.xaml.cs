@@ -6,17 +6,16 @@ using TheRichScript_WinUI.Helpers;
 using TheRichScript_WinUI.Models;
 using TheRichScript_WinUI.Services;
 
-namespace TheRichScript_WinUI.Dialogs;
+namespace TheRichScript_WinUI.Controls;
 
-public sealed partial class TransferAssetDialog : ContentDialog
+public sealed partial class TransferForm : UserControl
 {
     private bool _isUpdatingFx;
     public TransferAssetRequest? Result { get; private set; }
 
-    public TransferAssetDialog(List<Asset> assets)
+    public TransferForm(List<Asset> assets)
     {
         InitializeComponent();
-        RequestedTheme = (App.MainWindowInstance?.Content as FrameworkElement)?.RequestedTheme ?? ElementTheme.Default;
 
         FromAssetComboBox.ItemsSource = assets;
         ToAssetComboBox.ItemsSource = assets;
@@ -43,7 +42,6 @@ public sealed partial class TransferAssetDialog : ContentDialog
         NumericInputHelper.Attach(DestAmountNumberBox, allowDecimals: true, allowNegative: false);
         NumericInputHelper.Attach(ExchangeRateNumberBox, allowDecimals: true, allowNegative: false);
 
-        PrimaryButtonClick += TransferAssetDialog_PrimaryButtonClick;
     }
 
     private void ShowError(string message)
@@ -165,49 +163,44 @@ public sealed partial class TransferAssetDialog : ContentDialog
         }
     }
 
-    private void TransferAssetDialog_PrimaryButtonClick(ContentDialog sender, ContentDialogButtonClickEventArgs args)
+    internal bool TrySubmit()
     {
         HideError();
 
         if (FromAssetComboBox.SelectedItem is not Asset fromAsset)
         {
-            args.Cancel = true;
             ShowError("Please select a Source Account (From).");
             FromAssetComboBox.Focus(FocusState.Programmatic);
-            return;
+            return false;
         }
 
         if (ToAssetComboBox.SelectedItem is not Asset toAsset)
         {
-            args.Cancel = true;
             ShowError("Please select a Destination Account (To).");
             ToAssetComboBox.Focus(FocusState.Programmatic);
-            return;
+            return false;
         }
 
         if (fromAsset.Id == toAsset.Id)
         {
-            args.Cancel = true;
             ShowError("Source and Destination accounts cannot be the same.");
             ToAssetComboBox.Focus(FocusState.Programmatic);
-            return;
+            return false;
         }
 
         var amount = AmountNumberBox.Value;
         if (double.IsNaN(amount) || amount <= 0)
         {
-            args.Cancel = true;
             ShowError("Please enter a transfer amount greater than 0.");
             AmountNumberBox.Focus(FocusState.Programmatic);
-            return;
+            return false;
         }
 
         if (fromAsset.Value < amount)
         {
-            args.Cancel = true;
             ShowError($"Insufficient funds in {fromAsset.Name}. Available: {fromAsset.Currency} {fromAsset.Value:N2}");
             AmountNumberBox.Focus(FocusState.Programmatic);
-            return;
+            return false;
         }
 
         double? destAmount = null;
@@ -221,10 +214,9 @@ public sealed partial class TransferAssetDialog : ContentDialog
             {
                 if (da <= 0)
                 {
-                    args.Cancel = true;
                     ShowError("Destination credited amount must be greater than 0.");
                     DestAmountNumberBox.Focus(FocusState.Programmatic);
-                    return;
+                    return false;
                 }
                 destAmount = da;
             }
@@ -234,10 +226,9 @@ public sealed partial class TransferAssetDialog : ContentDialog
             {
                 if (er <= 0)
                 {
-                    args.Cancel = true;
                     ShowError("Exchange rate must be greater than 0.");
                     ExchangeRateNumberBox.Focus(FocusState.Programmatic);
-                    return;
+                    return false;
                 }
                 exchangeRate = er;
             }
@@ -253,5 +244,6 @@ public sealed partial class TransferAssetDialog : ContentDialog
             Description = string.IsNullOrWhiteSpace(DescriptionBox.Text) ? $"Transfer to {toAsset.Name}" : DescriptionBox.Text.Trim(),
             Date = DatePicker.Date?.DateTime ?? DateTime.Now
         };
+        return true;
     }
 }

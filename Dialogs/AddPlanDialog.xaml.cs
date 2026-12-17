@@ -10,8 +10,11 @@ using TheRichScript_WinUI.Services;
 
 namespace TheRichScript_WinUI.Dialogs;
 
-public sealed partial class AddPlanDialog : ContentDialog
+public sealed partial class AddPlanDialog : UserControl, IEntryForm
 {
+    public string Title { get; } = "New Plan or Quick Add Template";
+    public string PrimaryButtonText { get; } = "Save";
+
     private readonly List<string> _availableCategories;
     private const string CreateNewCategoryOption = "+ Create New Category...";
     private bool _isInitializing = true;
@@ -21,7 +24,6 @@ public sealed partial class AddPlanDialog : ContentDialog
     public AddPlanDialog(List<Asset> assets, List<string> categories, string defaultType = "RECURRING", PlannedExpense? existingPlan = null)
     {
         InitializeComponent();
-        RequestedTheme = (App.MainWindowInstance?.Content as FrameworkElement)?.RequestedTheme ?? ElementTheme.Default;
         _availableCategories = categories ?? new List<string>();
 
         SourceAssetComboBox.ItemsSource = assets;
@@ -50,7 +52,7 @@ public sealed partial class AddPlanDialog : ContentDialog
             Title = existingPlan.Type == "MANUAL" ? "Edit Quick Add Template" : "Edit Recurring Plan";
             NameBox.Text = existingPlan.Name;
             AmountNumberBox.Value = existingPlan.Amount;
-            
+
             if (_availableCategories.Contains(existingPlan.Category))
             {
                 CategoryComboBox.SelectedItem = existingPlan.Category;
@@ -116,8 +118,6 @@ public sealed partial class AddPlanDialog : ContentDialog
         UpdateCurrencyDisplay();
 
         NumericInputHelper.Attach(AmountNumberBox, allowDecimals: true, allowNegative: false);
-
-        PrimaryButtonClick += AddPlanDialog_PrimaryButtonClick;
     }
 
     private void ShowError(string message)
@@ -294,28 +294,26 @@ public sealed partial class AddPlanDialog : ContentDialog
         DueDatePanel.Visibility = isRecurring ? Visibility.Visible : Visibility.Collapsed;
     }
 
-    private void AddPlanDialog_PrimaryButtonClick(ContentDialog sender, ContentDialogButtonClickEventArgs args)
+    public ValueTask<bool> SubmitAsync()
     {
         HideError();
 
         var name = NameBox.Text.Trim();
         if (string.IsNullOrWhiteSpace(name))
         {
-            args.Cancel = true;
             ShowError("Template / Plan Name is required.");
             NameBox.Focus(FocusState.Programmatic);
-            return;
+            return new(false);
         }
 
         var amount = AmountNumberBox.Value;
         if (double.IsNaN(amount) || amount <= 0)
         {
-            args.Cancel = true;
             ShowError("Please enter a valid amount greater than 0.");
             AmountNumberBox.Focus(FocusState.Programmatic);
-            return;
+            return new(false);
         }
-        
+
         string category = string.Empty;
         if (CategoryComboBox.SelectedItem is string selectedCat)
         {
@@ -324,10 +322,9 @@ public sealed partial class AddPlanDialog : ContentDialog
                 category = NewCategoryTextBox.Text.Trim();
                 if (string.IsNullOrWhiteSpace(category))
                 {
-                    args.Cancel = true;
                     ShowError("Please enter a category name.");
                     NewCategoryTextBox.Focus(FocusState.Programmatic);
-                    return;
+                    return new(false);
                 }
             }
             else
@@ -338,18 +335,16 @@ public sealed partial class AddPlanDialog : ContentDialog
 
         if (string.IsNullOrWhiteSpace(category))
         {
-            args.Cancel = true;
             ShowError("Please select or enter a category.");
             CategoryComboBox.Focus(FocusState.Programmatic);
-            return;
+            return new(false);
         }
 
         if (SourceAssetComboBox.SelectedItem is not Asset selectedAsset)
         {
-            args.Cancel = true;
             ShowError("Please select an Account / Asset.");
             SourceAssetComboBox.Focus(FocusState.Programmatic);
-            return;
+            return new(false);
         }
 
         var isRecurring = (ScheduleRadioButtons.SelectedItem as RadioButton)?.Tag?.ToString() == "RECURRING";
@@ -368,5 +363,6 @@ public sealed partial class AddPlanDialog : ContentDialog
             Frequency = isRecurring ? freq : null,
             NextDueDate = isRecurring ? selectedDate : null
         };
+        return new(true);
     }
 }

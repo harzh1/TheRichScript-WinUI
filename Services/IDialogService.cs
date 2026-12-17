@@ -35,7 +35,8 @@ public class DialogService : IDialogService
             dialog.RequestedTheme = root.RequestedTheme;
         }
 
-        dialog.DefaultButton = ContentDialogButton.Primary;
+        if (dialog.DefaultButton == ContentDialogButton.None && !string.IsNullOrWhiteSpace(dialog.PrimaryButtonText))
+            dialog.DefaultButton = ContentDialogButton.Primary;
         return await dialog.ShowAsync();
     }
 

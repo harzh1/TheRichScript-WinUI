@@ -1,17 +1,11 @@
-<ContentDialog
+<UserControl
     x:Class="TheRichScript_WinUI.Dialogs.CropAvatarDialog"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
-    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-    Title="Adjust Profile Picture"
-    PrimaryButtonText="Set Profile Photo"
-    CloseButtonText="Cancel"
-    CornerRadius="12"
-    DefaultButton="Primary"
-    PrimaryButtonClick="CropAvatarDialog_PrimaryButtonClick">
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006">
 
-    <StackPanel Spacing="16" Width="400">
+    <StackPanel Spacing="16">
         <!-- Subtitle & Instructions -->
         <TextBlock
             Text="Click and drag anywhere to center your face, and use the zoom slider or scroll wheel to adjust the size."
@@ -20,61 +14,63 @@
             TextWrapping="Wrap" />
 
         <!-- 360x360 Crop Viewport Frame -->
-        <Grid HorizontalAlignment="Center" VerticalAlignment="Center">
-            <!-- Render Target Container with Direct Pointer Drag & Wheel Zoom (Exactly 360x360) -->
-            <Grid
-                x:Name="CropViewportContainer"
-                Width="360"
-                Height="360"
-                Background="#141414"
-                CornerRadius="8"
-                PointerPressed="Viewport_PointerPressed"
-                PointerMoved="Viewport_PointerMoved"
-                PointerReleased="Viewport_PointerReleased"
-                PointerCaptureLost="Viewport_PointerCaptureLost"
-                PointerWheelChanged="Viewport_PointerWheelChanged">
+        <Viewbox MaxWidth="360" Stretch="Uniform">
+            <Grid HorizontalAlignment="Center" VerticalAlignment="Center">
+                <!-- Render Target Container with Direct Pointer Drag & Wheel Zoom (Exactly 360x360) -->
+                <Grid
+                    x:Name="CropViewportContainer"
+                    Width="360"
+                    Height="360"
+                    Background="#141414"
+                    CornerRadius="8"
+                    PointerPressed="Viewport_PointerPressed"
+                    PointerMoved="Viewport_PointerMoved"
+                    PointerReleased="Viewport_PointerReleased"
+                    PointerCaptureLost="Viewport_PointerCaptureLost"
+                    PointerWheelChanged="Viewport_PointerWheelChanged">
 
-                <!-- Transformable Source Image -->
-                <Image
-                    x:Name="SourceImage"
-                    Stretch="Uniform"
-                    HorizontalAlignment="Center"
-                    VerticalAlignment="Center"
-                    ImageOpened="SourceImage_ImageOpened">
-                    <Image.RenderTransform>
-                        <CompositeTransform x:Name="ImageTransform" CenterX="180" CenterY="180" />
-                    </Image.RenderTransform>
-                </Image>
+                    <!-- Transformable Source Image -->
+                    <Image
+                        x:Name="SourceImage"
+                        Stretch="Uniform"
+                        HorizontalAlignment="Center"
+                        VerticalAlignment="Center"
+                        ImageOpened="SourceImage_ImageOpened">
+                        <Image.RenderTransform>
+                            <CompositeTransform x:Name="ImageTransform" CenterX="180" CenterY="180" />
+                        </Image.RenderTransform>
+                    </Image>
+                </Grid>
+
+                <!-- Circular Mask & Stencil Overlay (360x360, Click-through) -->
+                <Grid
+                    x:Name="OverlayStencil"
+                    Width="360"
+                    Height="360"
+                    IsHitTestVisible="False">
+
+                    <!-- Dimmed Mask with 340px Circular Cutout -->
+                    <Path Fill="#A6000000">
+                        <Path.Data>
+                            <GeometryGroup FillRule="EvenOdd">
+                                <RectangleGeometry Rect="0,0,360,360" />
+                                <EllipseGeometry Center="180,180" RadiusX="170" RadiusY="170" />
+                            </GeometryGroup>
+                        </Path.Data>
+                    </Path>
+
+                    <!-- Circular Guide Ring -->
+                    <Ellipse
+                        Width="340"
+                        Height="340"
+                        Stroke="{ThemeResource AccentFillColorDefaultBrush}"
+                        StrokeThickness="2"
+                        HorizontalAlignment="Center"
+                        VerticalAlignment="Center"
+                        Opacity="0.85" />
+                </Grid>
             </Grid>
-
-            <!-- Circular Mask & Stencil Overlay (360x360, Click-through) -->
-            <Grid
-                x:Name="OverlayStencil"
-                Width="360"
-                Height="360"
-                IsHitTestVisible="False">
-
-                <!-- Dimmed Mask with 340px Circular Cutout -->
-                <Path Fill="#A6000000">
-                    <Path.Data>
-                        <GeometryGroup FillRule="EvenOdd">
-                            <RectangleGeometry Rect="0,0,360,360" />
-                            <EllipseGeometry Center="180,180" RadiusX="170" RadiusY="170" />
-                        </GeometryGroup>
-                    </Path.Data>
-                </Path>
-
-                <!-- Circular Guide Ring -->
-                <Ellipse
-                    Width="340"
-                    Height="340"
-                    Stroke="{ThemeResource AccentFillColorDefaultBrush}"
-                    StrokeThickness="2"
-                    HorizontalAlignment="Center"
-                    VerticalAlignment="Center"
-                    Opacity="0.85" />
-            </Grid>
-        </Grid>
+        </Viewbox>
 
         <!-- Zoom Control & Controls Toolbar -->
         <StackPanel Spacing="8" Margin="0,4,0,0">
@@ -126,4 +122,4 @@
             </Grid>
         </StackPanel>
     </StackPanel>
-</ContentDialog>
+</UserControl>

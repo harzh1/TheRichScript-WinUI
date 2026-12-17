@@ -42,13 +42,9 @@ public sealed partial class BudgetsPlansPage : Page
         List<Asset> assets = dataCache?.CachedAssets ?? (await App.GetService<IAssetService>().GetAssetsAsync()).Data ?? new();
         List<string> cats = dataCache?.CachedCategories?.Select(c => c.Name).ToList() ?? (await App.GetService<ICategoryService>().GetCategoriesAsync()).Data?.Select(c => c.Name).ToList() ?? new();
 
-        var dialog = new AddSubscriptionDialog(assets, cats)
-        {
-            XamlRoot = this.XamlRoot
-        };
+        var dialog = new AddSubscriptionDialog(assets, cats);
 
-        var result = await dialog.ShowAsync();
-        if (result == ContentDialogResult.Primary && dialog.Result != null)
+        if (IsLoaded && await dialog.ShowInPaneAsync() && dialog.Result != null)
         {
             using (busy?.BeginBusy("Creating subscription..."))
             {
@@ -76,13 +72,9 @@ public sealed partial class BudgetsPlansPage : Page
         List<Asset> assets = dataCache?.CachedAssets ?? (await App.GetService<IAssetService>().GetAssetsAsync()).Data ?? new();
         List<string> cats = dataCache?.CachedCategories?.Select(c => c.Name).ToList() ?? (await App.GetService<ICategoryService>().GetCategoriesAsync()).Data?.Select(c => c.Name).ToList() ?? new();
 
-        var dialog = new AddRecurringPlanDialog(assets, cats)
-        {
-            XamlRoot = this.XamlRoot
-        };
+        var dialog = new AddRecurringPlanDialog(assets, cats);
 
-        var result = await dialog.ShowAsync();
-        if (result == ContentDialogResult.Primary && dialog.Result != null)
+        if (IsLoaded && await dialog.ShowInPaneAsync() && dialog.Result != null)
         {
             using (busy?.BeginBusy("Creating recurring plan..."))
             {
@@ -112,13 +104,9 @@ public sealed partial class BudgetsPlansPage : Page
             List<Asset> assets = dataCache?.CachedAssets ?? (await App.GetService<IAssetService>().GetAssetsAsync()).Data ?? new();
             List<string> cats = dataCache?.CachedCategories?.Select(c => c.Name).ToList() ?? (await App.GetService<ICategoryService>().GetCategoriesAsync()).Data?.Select(c => c.Name).ToList() ?? new();
 
-            var dialog = new AddSubscriptionDialog(assets, cats, existingPlan: plan)
-            {
-                XamlRoot = this.XamlRoot
-            };
+            var dialog = new AddSubscriptionDialog(assets, cats, existingPlan: plan);
 
-            var result = await dialog.ShowAsync();
-            if (result == ContentDialogResult.Primary && dialog.Result != null)
+            if (IsLoaded && await dialog.ShowInPaneAsync() && dialog.Result != null)
             {
                 using (busy?.BeginBusy("Updating subscription..."))
                 {
@@ -161,13 +149,9 @@ public sealed partial class BudgetsPlansPage : Page
             List<Asset> assets = dataCache?.CachedAssets ?? (await App.GetService<IAssetService>().GetAssetsAsync()).Data ?? new();
             List<string> cats = dataCache?.CachedCategories?.Select(c => c.Name).ToList() ?? (await App.GetService<ICategoryService>().GetCategoriesAsync()).Data?.Select(c => c.Name).ToList() ?? new();
 
-            var dialog = new AddRecurringPlanDialog(assets, cats, existingPlan: plan)
-            {
-                XamlRoot = this.XamlRoot
-            };
+            var dialog = new AddRecurringPlanDialog(assets, cats, existingPlan: plan);
 
-            var result = await dialog.ShowAsync();
-            if (result == ContentDialogResult.Primary && dialog.Result != null)
+            if (IsLoaded && await dialog.ShowInPaneAsync() && dialog.Result != null)
             {
                 using (busy?.BeginBusy("Updating recurring plan..."))
                 {
@@ -219,7 +203,9 @@ public sealed partial class BudgetsPlansPage : Page
         try
         {
             List<string> due;
-            using (busy.BeginBusy("Checking due schedules…"))
+            ProcessButton.IsEnabled = false;
+            ProcessButton.Content = "Checking schedules…";
+            try
             {
                 var planRequest = plans.GetPlansAsync();
                 var goalRequest = App.GetService<IGoalService>().GetGoalsAsync();
@@ -232,6 +218,11 @@ public sealed partial class BudgetsPlansPage : Page
                     !accounts.Success || accounts.Data == null)
                     throw new InvalidOperationException("Cannot verify due schedules. Refresh and try again.");
                 due = ScheduleReview.Describe(schedules.Data, goals.Data, accounts.Data, DateTime.UtcNow);
+            }
+            finally
+            {
+                ProcessButton.Content = "Process due schedules…";
+                ProcessButton.IsEnabled = true;
             }
             if (!IsLoaded) return;
             if (due.Count == 0)

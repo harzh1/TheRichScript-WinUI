@@ -1,4 +1,6 @@
 <Page
+    xmlns:workspace="using:TheRichScript_WinUI.Views"
+    workspace:WorkspaceHeader.Title="Overview"
     x:Class="TheRichScript_WinUI.Views.DashboardPage"
     x:Name="ThisDashboardPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
@@ -11,63 +13,54 @@
     xmlns:vm="using:TheRichScript_WinUI.ViewModels"
     mc:Ignorable="d">
 
-    <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="24,16,24,0">
-        <StackPanel Spacing="13" MaxWidth="1400" HorizontalAlignment="Stretch">
-
-            <!-- Compact Header Row (Title on Left, Actions on Right) -->
-            <Grid>
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="Auto" />
-                </Grid.ColumnDefinitions>
-
-                <TextBlock Text="Overview" Style="{StaticResource PageHeaderTextStyle}" FontSize="22" VerticalAlignment="Center" />
-
-                <!-- Quick Action Buttons -->
-                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                    <Button Style="{StaticResource SmallHeaderAccentButtonStyle}" Click="QuickAddTransaction_Click">
-                        <StackPanel Orientation="Horizontal" Spacing="5">
-                            <FontIcon Glyph="&#xE710;" FontSize="11" />
-                            <TextBlock Text="Add transaction" FontSize="12" />
-                        </StackPanel>
-                    </Button>
-                    <Button Style="{StaticResource SmallHeaderButtonStyle}" Click="QuickTransfer_Click">
-                        <StackPanel Orientation="Horizontal" Spacing="5">
-                            <FontIcon Glyph="&#xE8AB;" FontSize="11" />
-                            <TextBlock Text="Transfer" FontSize="12" />
-                        </StackPanel>
-                    </Button>
-                    <Button Content="Quick add" Style="{StaticResource SmallHeaderButtonStyle}">
-                        <Button.Flyout>
-                            <Flyout x:Name="QuickFlyout" Opening="QuickFlyout_Opening">
-                                <StackPanel Width="264" Spacing="10">
-                                    <TextBlock Text="Quick add" FontSize="16" FontWeight="SemiBold"/>
-                                    <ComboBox x:Name="TemplatePicker" Header="Template" DisplayMemberPath="Name"
-                                              HorizontalAlignment="Stretch" PlaceholderText="Choose a template"
-                                              SelectionChanged="TemplateChanged"/>
-                                    <NumberBox x:Name="QuickAmount" Header="Amount" Minimum="0" SpinButtonPlacementMode="Compact"
-                                               helpers:NumericInputHelper.IsNumericOnly="True"/>
-                                    <ComboBox x:Name="QuickAccount" Header="Account" HorizontalAlignment="Stretch"
-                                              DisplayMemberPath="Name" PlaceholderText="Choose an account"/>
-                                    <TextBlock x:Name="QuickHint" TextWrapping="Wrap" Style="{StaticResource StatLabelTextStyle}"/>
-                                    <Grid>
-                                        <HyperlinkButton Content="Templates" Click="OpenTemplates_Click"/>
-                                        <Button x:Name="LogButton" Content="Log now" Style="{StaticResource AccentButtonStyle}"
-                                                HorizontalAlignment="Right" Click="LogQuickAdd_Click"/>
-                                    </Grid>
-                                </StackPanel>
-                            </Flyout>
-                        </Button.Flyout>
-                    </Button>
-                    <Button Style="{StaticResource SmallHeaderIconButton}" Command="{x:Bind ViewModel.RefreshCommand}" ToolTipService.ToolTip="Refresh Data">
-                        <FontIcon Glyph="&#xE72C;" FontSize="12" />
-                    </Button>
+    <workspace:WorkspaceHeader.Actions>
+        <controls:WrapRow Spacing="8" VerticalAlignment="Center" Distribute="False">
+            <Button Style="{StaticResource SmallHeaderAccentButtonStyle}" Click="QuickAddTransaction_Click">
+                <StackPanel Orientation="Horizontal" Spacing="5">
+                    <FontIcon Glyph="&#xE710;" FontSize="11" />
+                    <TextBlock Text="Add transaction" FontSize="12" />
                 </StackPanel>
-            </Grid>
+            </Button>
+            <Button Style="{StaticResource SmallHeaderButtonStyle}" Click="QuickTransfer_Click">
+                <StackPanel Orientation="Horizontal" Spacing="5">
+                    <FontIcon Glyph="&#xE8AB;" FontSize="11" />
+                    <TextBlock Text="Transfer" FontSize="12" />
+                </StackPanel>
+            </Button>
+            <Button x:Name="QuickAddAction" Content="Quick add" Style="{StaticResource SmallHeaderButtonStyle}" Click="QuickAdd_Click"/>
+            <Button x:Name="RefreshAction" Style="{StaticResource SmallHeaderIconButton}" Command="{x:Bind ViewModel.RefreshCommand}" ToolTipService.ToolTip="Refresh Data">
+                <FontIcon Glyph="&#xE72C;" FontSize="12" />
+            </Button>
+            <Button x:Name="MoreActions" Visibility="Collapsed" Style="{StaticResource SmallHeaderIconButton}"
+                    AutomationProperties.Name="More actions" ToolTipService.ToolTip="More actions">
+                <FontIcon Glyph="&#xE712;" FontSize="14"/>
+                <Button.Flyout>
+                    <MenuFlyout>
+                        <MenuFlyoutItem Text="Quick add" Click="QuickAdd_Click"/>
+                        <MenuFlyoutItem Text="Refresh" Icon="Refresh" Command="{x:Bind ViewModel.RefreshCommand}"/>
+                    </MenuFlyout>
+                </Button.Flyout>
+            </Button>
+        </controls:WrapRow>
+    </workspace:WorkspaceHeader.Actions>
 
-            <!-- Loading Indicator -->
-            <ProgressBar IsIndeterminate="True" Visibility="{x:Bind ViewModel.IsLoading, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}}" />
-
+    <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="24,16,24,24">
+        <VisualStateManager.VisualStateGroups>
+            <VisualStateGroup>
+                <VisualState x:Name="WideActions">
+                    <VisualState.StateTriggers><AdaptiveTrigger MinWindowWidth="430"/></VisualState.StateTriggers>
+                </VisualState>
+                <VisualState x:Name="CompactActions">
+                    <VisualState.StateTriggers><AdaptiveTrigger MinWindowWidth="0"/></VisualState.StateTriggers>
+                    <VisualState.Setters>
+                        <Setter Target="QuickAddAction.Visibility" Value="Collapsed"/>
+                        <Setter Target="RefreshAction.Visibility" Value="Collapsed"/>
+                        <Setter Target="MoreActions.Visibility" Value="Visible"/>
+                    </VisualState.Setters>
+                </VisualState>
+            </VisualStateGroup>
+        </VisualStateManager.VisualStateGroups>
+        <StackPanel Spacing="16" MaxWidth="1400" HorizontalAlignment="Stretch">
             <controls:OverviewMetrics x:Name="Metrics"/>
             <controls:MonthlyTrends x:Name="Trends"/>
             <!-- Masonry Staggered Layout for Dashboard Content Cards -->
@@ -76,19 +69,19 @@
                 <!-- Card 1: Recent transactions -->
                 <Border Style="{StaticResource FluentCardStyle}" Padding="16,14">
                     <StackPanel Spacing="10">
-                        <Grid>
+                        <controls:WrapRow>
                             <TextBlock Text="Recent transactions" Style="{StaticResource SectionHeaderTextStyle}" FontSize="15" />
                             <HyperlinkButton Content="View all" Command="{x:Bind ViewModel.NavigateToTransactionsCommand}" HorizontalAlignment="Right" Padding="4,0" FontSize="12" />
-                        </Grid>
+                        </controls:WrapRow>
 
                         <!-- Empty State -->
-                        <TextBlock Text="No recent transactions found." Foreground="{ThemeResource TextFillColorSecondaryBrush}" Margin="0,8" Visibility="{x:Bind ViewModel.RecentTransactions.Count, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}, ConverterParameter=Inverse}" />
+                        <TextBlock Text="No recent transactions found." TextWrapping="Wrap" TextAlignment="Center" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Margin="0,8" Visibility="{x:Bind ViewModel.RecentTransactions.Count, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}, ConverterParameter=Inverse}" />
 
                         <!-- List -->
                         <ItemsRepeater ItemsSource="{x:Bind ViewModel.RecentTransactions, Mode=OneWay}" VerticalCacheLength="0.5">
                             <ItemsRepeater.ItemTemplate>
                                 <DataTemplate x:DataType="models:Transaction">
-                                    <Grid Padding="0,8" ColumnSpacing="12" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="0,0,0,1">
+                                    <Grid controls:ResponsiveGrid.Mode="Recent" Padding="0,8" ColumnSpacing="12" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="0,0,0,1">
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="*" />
                                             <ColumnDefinition Width="Auto" />
@@ -98,11 +91,11 @@
                                         <!-- Title & Category -->
                                         <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="2">
                                             <TextBlock Text="{x:Bind DisplayDescription}" FontWeight="SemiBold" FontSize="13" TextTrimming="CharacterEllipsis" Foreground="{ThemeResource TextFillColorPrimaryBrush}" />
-                                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                            <controls:WrapRow Spacing="6" Distribute="False">
                                                 <TextBlock Text="{x:Bind DisplayCategory}" FontSize="10" FontWeight="SemiBold" Foreground="{ThemeResource TextFillColorTertiaryBrush}" Visibility="{x:Bind HasCategory, Converter={StaticResource BooleanToVisibilityConverter}}" />
                                                 <TextBlock Text="•" FontSize="10" Foreground="{ThemeResource TextFillColorTertiaryBrush}" Visibility="{x:Bind HasCategory, Converter={StaticResource BooleanToVisibilityConverter}}" />
                                                 <TextBlock Text="{x:Bind Date, Converter={StaticResource DateTimeFormatConverter}}" FontSize="10" Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
-                                            </StackPanel>
+                                            </controls:WrapRow>
                                         </StackPanel>
 
                                         <!-- Type Badge -->
@@ -128,30 +121,26 @@
                 <!-- Card 2: Top spending categories -->
                 <Border Style="{StaticResource FluentCardStyle}" Padding="16,14">
                     <StackPanel Spacing="10">
-                        <Grid>
+                        <controls:WrapRow>
                             <TextBlock Text="Top spending categories" Style="{StaticResource SectionHeaderTextStyle}" FontSize="15" />
                             <HyperlinkButton Content="Analytics" Command="{x:Bind ViewModel.NavigateToAnalyticsCommand}" HorizontalAlignment="Right" Padding="4,0" FontSize="12" />
-                        </Grid>
+                        </controls:WrapRow>
 
-                        <TextBlock Text="No category expenses recorded this month." Foreground="{ThemeResource TextFillColorSecondaryBrush}" Margin="0,6" FontSize="12" Visibility="{x:Bind ViewModel.TopExpenseCategories.Count, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}, ConverterParameter=Inverse}" />
+                        <TextBlock Text="No category expenses recorded this month." TextWrapping="Wrap" TextAlignment="Center" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Margin="0,6" FontSize="12" Visibility="{x:Bind ViewModel.TopExpenseCategories.Count, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}, ConverterParameter=Inverse}" />
 
                         <ItemsRepeater ItemsSource="{x:Bind ViewModel.TopExpenseCategories, Mode=OneWay}" VerticalCacheLength="0.5">
                             <ItemsRepeater.ItemTemplate>
                                 <DataTemplate x:DataType="models:CategorySpendingSummary">
                                     <StackPanel Spacing="3" Margin="0,0,0,8">
-                                        <Grid>
-                                            <Grid.ColumnDefinitions>
-                                                <ColumnDefinition Width="*" />
-                                                <ColumnDefinition Width="Auto" />
-                                            </Grid.ColumnDefinitions>
+                                        <controls:WrapRow>
                                             <TextBlock Text="{x:Bind CategoryName}" FontWeight="SemiBold" FontSize="12" Foreground="{ThemeResource TextFillColorPrimaryBrush}" TextTrimming="CharacterEllipsis" />
-                                            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4">
+                                            <StackPanel Orientation="Horizontal" Spacing="4">
                                                 <TextBlock Text="{x:Bind Amount, Converter={StaticResource CurrencyConverter}}" FontSize="11" FontWeight="SemiBold" Foreground="{ThemeResource TextFillColorPrimaryBrush}" />
                                                 <TextBlock FontSize="11" Foreground="{ThemeResource TextFillColorSecondaryBrush}">
                                                     <Run Text="(" /><Run Text="{x:Bind PercentageOfTotal, Converter={StaticResource PercentTextConverter}}" /><Run Text=")" />
                                                 </TextBlock>
                                             </StackPanel>
-                                        </Grid>
+                                        </controls:WrapRow>
                                         <ProgressBar Value="{x:Bind PercentageOfTotal}" Maximum="100" Height="4" CornerRadius="2" Foreground="{ThemeResource AccentFillColorDefaultBrush}" />
                                     </StackPanel>
                                 </DataTemplate>
@@ -164,10 +153,10 @@
             <Border Style="{StaticResource FluentCardStyle}" Padding="16,14"
                     Visibility="{x:Bind ViewModel.PinnedGoals.Count, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}}">
                     <StackPanel Spacing="10">
-                        <Grid>
+                        <controls:WrapRow>
                             <TextBlock Text="Pinned goals" Style="{StaticResource SectionHeaderTextStyle}" FontSize="15" />
                             <HyperlinkButton Content="Manage Goals" Command="{x:Bind ViewModel.NavigateToGoalsCommand}" HorizontalAlignment="Right" Padding="4,0" FontSize="12" />
-                        </Grid>
+                        </controls:WrapRow>
 
 
                         <ItemsRepeater ItemsSource="{x:Bind ViewModel.PinnedGoals, Mode=OneWay}" VerticalCacheLength="0.5">
@@ -175,21 +164,21 @@
                                 <DataTemplate x:DataType="models:Goal">
                                     <Border Style="{StaticResource FluentSubtleCardStyle}" Margin="0,0,0,8" Padding="10,8">
                                         <StackPanel Spacing="6">
-                                            <Grid>
+                                            <controls:WrapRow>
                                                 <TextBlock Text="{x:Bind Name}" FontWeight="SemiBold" FontSize="13" Foreground="{ThemeResource TextFillColorPrimaryBrush}" TextTrimming="CharacterEllipsis" />
                                                 <TextBlock HorizontalAlignment="Right" FontSize="11" Foreground="{ThemeResource TextFillColorSecondaryBrush}">
                                                     <Run Text="{x:Bind FormattedCurrentAmount}" /> / <Run Text="{x:Bind FormattedTargetAmount}" />
                                                 </TextBlock>
-                                            </Grid>
+                                            </controls:WrapRow>
 
                                             <ProgressBar Value="{x:Bind ProgressPercentage}" Maximum="100" Height="4" CornerRadius="2" Foreground="{ThemeResource AccentFillColorDefaultBrush}" />
 
-                                            <Grid>
+                                            <controls:WrapRow>
                                                 <TextBlock FontSize="10" Foreground="{ThemeResource TextFillColorTertiaryBrush}">
                                                     <Run Text="Target: " /><Run Text="{x:Bind ExpectedDate, Converter={StaticResource DateTimeFormatConverter}}" />
                                                 </TextBlock>
                                                 <TextBlock Text="{x:Bind FormattedProgress}" FontSize="10" FontWeight="SemiBold" HorizontalAlignment="Right" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                                            </Grid>
+                                            </controls:WrapRow>
                                         </StackPanel>
                                     </Border>
                                 </DataTemplate>

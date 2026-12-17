@@ -4,8 +4,11 @@ using Microsoft.UI.Xaml.Controls;
 
 namespace TheRichScript_WinUI.Dialogs;
 
-public sealed partial class PasswordConfirmationDialog : ContentDialog
+public sealed partial class PasswordConfirmationDialog : UserControl, IEntryForm
 {
+    public string Title { get; } = "";
+    public string PrimaryButtonText { get; } = "";
+
     public string ConfirmedPassword { get; private set; } = string.Empty;
 
     public PasswordConfirmationDialog(
@@ -16,29 +19,26 @@ public sealed partial class PasswordConfirmationDialog : ContentDialog
         string warningMessage = "This action is permanent and cannot be undone.")
     {
         InitializeComponent();
-        RequestedTheme = (App.MainWindowInstance?.Content as FrameworkElement)?.RequestedTheme ?? ElementTheme.Default;
 
         Title = title;
         MessageTextBlock.Text = message;
         PrimaryButtonText = primaryButtonText;
         WarningInfoBar.Title = warningTitle;
         WarningInfoBar.Message = warningMessage;
-
-        PrimaryButtonClick += PasswordConfirmationDialog_PrimaryButtonClick;
     }
 
-    private void PasswordConfirmationDialog_PrimaryButtonClick(ContentDialog sender, ContentDialogButtonClickEventArgs args)
+    public ValueTask<bool> SubmitAsync()
     {
         var password = PasswordInputBox.Password;
         if (string.IsNullOrWhiteSpace(password))
         {
             ValidationErrorText.Text = "Please enter your password to confirm.";
             ValidationErrorText.Visibility = Visibility.Visible;
-            args.Cancel = true;
-            return;
+            return new(false);
         }
 
         ValidationErrorText.Visibility = Visibility.Collapsed;
         ConfirmedPassword = password;
+        return new(true);
     }
 }

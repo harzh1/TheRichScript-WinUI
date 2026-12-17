@@ -18,13 +18,13 @@
                     <Border x:Name="Badge" CornerRadius="12" Opacity="0.13"/>
                     <FontIcon x:Name="IconGlyph" FontSize="13"/>
                 </Grid>
-                <TextBlock x:Name="TitleText" Grid.Column="1" VerticalAlignment="Center" FontSize="13"
+                <TextBlock x:Name="TitleText" Grid.Column="1" VerticalAlignment="Center" FontSize="13" TextWrapping="Wrap" MaxLines="2"
                            Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextTrimming="CharacterEllipsis"/>
             </Grid>
             <Viewbox Stretch="Uniform" HorizontalAlignment="Left" Height="28">
                 <TextBlock x:Name="ValueText" FontSize="21" FontWeight="SemiBold"/>
             </Viewbox>
-            <TextBlock x:Name="SubtitleText" Visibility="Collapsed" FontSize="11" Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+            <TextBlock x:Name="SubtitleText" Visibility="Collapsed" TextWrapping="Wrap" MaxLines="2" FontSize="11" Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                        TextTrimming="CharacterEllipsis"/>
         </StackPanel>
     </Button>

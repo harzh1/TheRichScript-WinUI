@@ -6,14 +6,16 @@ using TheRichScript_WinUI.Models;
 
 namespace TheRichScript_WinUI.Dialogs;
 
-public sealed partial class AvatarPreviewDialog : ContentDialog
+public sealed partial class AvatarPreviewDialog : UserControl, IEntryForm
 {
-    public bool ChangePhotoRequested { get; private set; }
+    public string Title { get; } = "Profile Photo";
+    public string PrimaryButtonText { get; } = "Change Photo";
+
+    public ValueTask<bool> SubmitAsync() => new(true);
 
     public AvatarPreviewDialog(User user)
     {
         InitializeComponent();
-        RequestedTheme = (App.MainWindowInstance?.Content as FrameworkElement)?.RequestedTheme ?? ElementTheme.Default;
 
         UserNameTextBlock.Text = user.FullName;
         UserEmailTextBlock.Text = user.DisplayEmail;
@@ -29,7 +31,5 @@ public sealed partial class AvatarPreviewDialog : ContentDialog
             FallbackInitials.Text = user.Initials;
             FallbackInitials.Visibility = Visibility.Visible;
         }
-
-        PrimaryButtonClick += (s, e) => ChangePhotoRequested = true;
     }
 }

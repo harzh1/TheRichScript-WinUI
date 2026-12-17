@@ -12,8 +12,11 @@ using TheRichScript_WinUI.Services;
 
 namespace TheRichScript_WinUI.Dialogs;
 
-public sealed partial class AddIncomeSourceDialog : ContentDialog
+public sealed partial class AddIncomeSourceDialog : UserControl, IEntryForm
 {
+    public string Title { get; } = "Add Income Source";
+    public string PrimaryButtonText { get; } = "Save Income Source";
+
     private readonly IncomeSource? _existingSource;
 
     public CreateIncomeSourceRequest? CreateResult { get; private set; }
@@ -22,7 +25,6 @@ public sealed partial class AddIncomeSourceDialog : ContentDialog
     public AddIncomeSourceDialog(List<Asset>? assets, IncomeSource? existingSource = null)
     {
         InitializeComponent();
-        RequestedTheme = (App.MainWindowInstance?.Content as FrameworkElement)?.RequestedTheme ?? ElementTheme.Default;
         _existingSource = existingSource;
 
         var assetList = assets ?? new List<Asset>();
@@ -72,8 +74,6 @@ public sealed partial class AddIncomeSourceDialog : ContentDialog
         UpdateCurrencyDisplay();
 
         NumericInputHelper.Attach(ExpectedAmountBox, allowDecimals: true, allowNegative: false);
-
-        PrimaryButtonClick += AddIncomeSourceDialog_PrimaryButtonClick;
     }
 
     private void ShowError(string message)
@@ -159,26 +159,24 @@ public sealed partial class AddIncomeSourceDialog : ContentDialog
         }
     }
 
-    private void AddIncomeSourceDialog_PrimaryButtonClick(ContentDialog sender, ContentDialogButtonClickEventArgs args)
+    public ValueTask<bool> SubmitAsync()
     {
         HideError();
 
         var name = NameBox.Text.Trim();
         if (string.IsNullOrWhiteSpace(name))
         {
-            args.Cancel = true;
             ShowError("Income Stream Name is required.");
             NameBox.Focus(FocusState.Programmatic);
-            return;
+            return new(false);
         }
 
         var expectedAmount = ExpectedAmountBox.Value;
         if (!double.IsNaN(expectedAmount) && expectedAmount < 0)
         {
-            args.Cancel = true;
             ShowError("Expected Inflow cannot be negative.");
             ExpectedAmountBox.Focus(FocusState.Programmatic);
-            return;
+            return new(false);
         }
 
         var isPassive = (TypeRadioButtons.SelectedItem as RadioButton)?.Tag?.ToString() == "PASSIVE";
@@ -218,5 +216,6 @@ public sealed partial class AddIncomeSourceDialog : ContentDialog
                 IconFilePath = string.IsNullOrWhiteSpace(iconPath) ? null : iconPath
             };
         }
+        return new(true);
     }
 }

@@ -8,7 +8,7 @@ namespace TheRichScript_WinUI.Services;
 
 public interface ITransactionService
 {
-    Task<TransactionListResponse> GetTransactionsAsync(string? category = null, string? type = null, DateTime? startDate = null, DateTime? endDate = null, int page = 1, int limit = 30, string? search = null);
+    Task<TransactionListResponse> GetTransactionsAsync(string? category = null, string? type = null, DateTime? startDate = null, DateTime? endDate = null, int page = 1, int limit = 30, string? search = null, CancellationToken cancellationToken = default);
     Task<ApiResponse<Transaction>> CreateTransactionAsync(CreateTransactionRequest request);
     Task<ApiResponse<Transaction>> UpdateTransactionAsync(string id, UpdateTransactionRequest request);
     Task<ApiResponse<object>> DeleteTransactionAsync(string id);
@@ -23,7 +23,7 @@ public class TransactionService : ITransactionService
         _apiService = apiService;
     }
 
-    public async Task<TransactionListResponse> GetTransactionsAsync(string? category = null, string? type = null, DateTime? startDate = null, DateTime? endDate = null, int page = 1, int limit = 30, string? search = null)
+    public async Task<TransactionListResponse> GetTransactionsAsync(string? category = null, string? type = null, DateTime? startDate = null, DateTime? endDate = null, int page = 1, int limit = 30, string? search = null, CancellationToken cancellationToken = default)
     {
         var queryParams = new List<string>
         {
@@ -57,7 +57,7 @@ public class TransactionService : ITransactionService
         }
 
         var endpoint = $"transactions?{string.Join("&", queryParams)}";
-        var response = await _apiService.GetAsync<TransactionListResponse>(endpoint);
+        var response = await _apiService.GetAsync<TransactionListResponse>(endpoint, cancellationToken);
 
         if (response.Success && response.Data != null)
         {

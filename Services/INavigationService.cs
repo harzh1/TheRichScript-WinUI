@@ -18,6 +18,10 @@ public interface INavigationService
 
 public class NavigationService : INavigationService
 {
+    private readonly Windows.UI.ViewManagement.UISettings _preferences = new();
+    private NavigationTransitionInfo Transition() => _preferences.AnimationsEnabled
+        ? new EntranceNavigationTransitionInfo() : new SuppressNavigationTransitionInfo();
+
     private Frame? _shellFrame;
     private Frame? _rootFrame;
 
@@ -63,7 +67,8 @@ public class NavigationService : INavigationService
     {
         if (_shellFrame == null) return false;
         if (_shellFrame.CurrentSourcePageType == pageType && parameter == null) return false;
-        transitionInfo ??= new EntranceNavigationTransitionInfo();
+        // The shell chooses between a section entrance and a content-only tab fade.
+        transitionInfo ??= _shellFrame == _rootFrame ? Transition() : new SuppressNavigationTransitionInfo();
         return _shellFrame.Navigate(pageType, parameter, transitionInfo);
     }
 
@@ -72,7 +77,7 @@ public class NavigationService : INavigationService
         if (_rootFrame == null) return false;
         var rootFrame = _rootFrame;
         if (_shellFrame != rootFrame) Initialize(rootFrame, rootFrame);
-        var result = rootFrame.Navigate(pageType, parameter, new EntranceNavigationTransitionInfo());
+        var result = rootFrame.Navigate(pageType, parameter, Transition());
         rootFrame.BackStack.Clear();
         CanGoBackChanged?.Invoke(CanGoBack);
         return result;
@@ -82,12 +87,14 @@ public class NavigationService : INavigationService
     {
         if (_shellFrame != null && _shellFrame.CanGoBack)
         {
-            _shellFrame.GoBack();
+            if (_shellFrame == _rootFrame && _preferences.AnimationsEnabled) _shellFrame.GoBack();
+            else _shellFrame.GoBack(new SuppressNavigationTransitionInfo());
             return true;
         }
         if (_rootFrame != null && _rootFrame.CanGoBack)
         {
-            _rootFrame.GoBack();
+            if (_preferences.AnimationsEnabled) _rootFrame.GoBack();
+            else _rootFrame.GoBack(new SuppressNavigationTransitionInfo());
             return true;
         }
         return false;

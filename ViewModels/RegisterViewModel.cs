@@ -33,11 +33,23 @@ public partial class RegisterViewModel : ObservableObject
     [ObservableProperty]
     private bool catalogUnavailable = !CountryCurrencyData.IsReady;
 
+    internal async Task WaitForCatalogAsync()
+    {
+        if (!CatalogUnavailable || !await App.CatalogReady || !CatalogUnavailable) return;
+        ApplyCatalog();
+    }
+
     [RelayCommand]
     private async Task RetryCatalogAsync()
     {
         CatalogUnavailable = !await CountryCurrencyData.LoadAsync(
             App.GetService<IApiService>(), App.GetService<ISettingsService>().Settings);
+        ApplyCatalog();
+    }
+
+    private void ApplyCatalog()
+    {
+        CatalogUnavailable = !CountryCurrencyData.IsReady;
         OnPropertyChanged(nameof(AvailableCountries));
         OnPropertyChanged(nameof(AvailableCurrencies));
         SelectedCountry = CountryCurrencyData.FindCountry("IN") ?? AvailableCountries.FirstOrDefault();

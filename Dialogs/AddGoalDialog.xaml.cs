@@ -12,8 +12,11 @@ using WinRT.Interop;
 
 namespace TheRichScript_WinUI.Dialogs;
 
-public sealed partial class AddGoalDialog : ContentDialog
+public sealed partial class AddGoalDialog : UserControl, IEntryForm
 {
+    public string Title { get; } = "New Financial Goal";
+    public string PrimaryButtonText { get; } = "Save Goal";
+
     private readonly List<string> _existingImageUrls = new();
     private readonly List<string> _newImageFilePaths = new();
     private readonly Goal? _existingGoal;
@@ -27,7 +30,6 @@ public sealed partial class AddGoalDialog : ContentDialog
     public AddGoalDialog(List<Asset> assets, Goal? existingGoal = null)
     {
         InitializeComponent();
-        RequestedTheme = (App.MainWindowInstance?.Content as FrameworkElement)?.RequestedTheme ?? ElementTheme.Default;
         _existingGoal = existingGoal;
 
         DepositAccountComboBox.ItemsSource = assets;
@@ -114,7 +116,6 @@ public sealed partial class AddGoalDialog : ContentDialog
         NumericInputHelper.Attach(RecurringAmountNumberBox, allowDecimals: true, allowNegative: false);
 
         RefreshThumbnails();
-        PrimaryButtonClick += AddGoalDialog_PrimaryButtonClick;
     }
 
     private void ShowError(string message)
@@ -334,17 +335,16 @@ public sealed partial class AddGoalDialog : ContentDialog
         return container;
     }
 
-    private void AddGoalDialog_PrimaryButtonClick(ContentDialog sender, ContentDialogButtonClickEventArgs args)
+    public ValueTask<bool> SubmitAsync()
     {
         HideError();
 
         var name = NameBox.Text.Trim();
         if (string.IsNullOrWhiteSpace(name))
         {
-            args.Cancel = true;
             ShowError("Goal Name is required.");
             NameBox.Focus(FocusState.Programmatic);
-            return;
+            return new(false);
         }
 
         var target = TargetAmountNumberBox.Value;
@@ -355,10 +355,9 @@ public sealed partial class AddGoalDialog : ContentDialog
 
         if (double.IsNaN(target) || target <= 0)
         {
-            args.Cancel = true;
             ShowError("Please enter a target amount greater than 0.");
             TargetAmountNumberBox.Focus(FocusState.Programmatic);
-            return;
+            return new(false);
         }
 
         var deposit = InitialDepositNumberBox.Value;
@@ -397,28 +396,25 @@ public sealed partial class AddGoalDialog : ContentDialog
         {
             if (selectedSourceAsset == null)
             {
-                args.Cancel = true;
                 ShowError("Please select a Source Account to fund the initial deposit.");
                 SourceAccountComboBox.Focus(FocusState.Programmatic);
-                return;
+                return new(false);
             }
 
             if (selectedSourceAsset.Value < deposit)
             {
-                args.Cancel = true;
                 ShowError($"Insufficient funds in {selectedSourceAsset.Name} for initial deposit. Available: {selectedSourceAsset.Currency} {selectedSourceAsset.Value:N2}");
                 InitialDepositNumberBox.Focus(FocusState.Programmatic);
-                return;
+                return new(false);
             }
         }
 
         // Validation for recurring: requires source asset
         if (hasRecurring && string.IsNullOrEmpty(sourceAssetId))
         {
-            args.Cancel = true;
             ShowError("Please select a Source Account for the recurring auto-fund amount.");
             SourceAccountComboBox.Focus(FocusState.Programmatic);
-            return;
+            return new(false);
         }
 
         var selectedCurrency = CurrencyComboBox.SelectedValue as string;
@@ -458,5 +454,6 @@ public sealed partial class AddGoalDialog : ContentDialog
                 ImageUrls = _existingImageUrls.ToList()
             };
         }
+        return new(true);
     }
 }

@@ -13,6 +13,7 @@ public sealed partial class RegisterPage : Page
         InitializeComponent();
         ViewModel = App.GetService<RegisterViewModel>();
         DataContext = ViewModel;
+        Loaded += async (_, _) => await ViewModel.WaitForCatalogAsync();
         Loaded += (s, e) => (App.MainWindowInstance as MainWindow)?.SetHamburgerVisible(false);
     }
 

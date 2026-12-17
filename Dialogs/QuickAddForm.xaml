@@ -1,0 +1,15 @@
+<UserControl x:Class="TheRichScript_WinUI.Dialogs.QuickAddForm"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:helpers="using:TheRichScript_WinUI.Helpers">
+    <StackPanel Spacing="16">
+        <ComboBox x:Name="TemplatePicker" Header="Template" DisplayMemberPath="Name"
+                  HorizontalAlignment="Stretch" PlaceholderText="Choose a template" SelectionChanged="TemplateChanged"/>
+        <NumberBox x:Name="QuickAmount" Header="Amount" Minimum="0" SpinButtonPlacementMode="Compact"
+                   helpers:NumericInputHelper.IsNumericOnly="True"/>
+        <ComboBox x:Name="QuickAccount" Header="Account" HorizontalAlignment="Stretch"
+                  DisplayMemberPath="Name" PlaceholderText="Choose an account"/>
+        <TextBlock x:Name="QuickHint" TextWrapping="Wrap" Style="{StaticResource StatLabelTextStyle}"/>
+        <HyperlinkButton Content="Manage templates" Click="OpenTemplates_Click"/>
+    </StackPanel>
+</UserControl>

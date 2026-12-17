@@ -1,4 +1,6 @@
 <Page
+    xmlns:workspace="using:TheRichScript_WinUI.Views"
+    workspace:WorkspaceHeader.Title="Income sources"
     x:Class="TheRichScript_WinUI.Views.IncomeSourcesPage"
     x:Name="IncomeSourcesRootPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
@@ -9,32 +11,20 @@
     xmlns:controls="using:TheRichScript_WinUI.Controls"
     mc:Ignorable="d">
 
-    <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="24,16,24,0">
-        <StackPanel Spacing="16" MaxWidth="1400">
-
-            <!-- 1. Header Row (Title on Left, Actions on Right) -->
-            <Grid>
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="Auto" />
-                </Grid.ColumnDefinitions>
-
-                <TextBlock Text="Income sources" Style="{StaticResource PageHeaderTextStyle}" FontSize="22" VerticalAlignment="Center" />
-
-                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                    <Button Style="{StaticResource SmallHeaderAccentButtonStyle}" Click="AddIncomeSource_Click">
-                        <StackPanel Orientation="Horizontal" Spacing="5">
-                            <FontIcon Glyph="&#xE710;" FontSize="11" />
-                            <TextBlock Text="Add Income Source" FontSize="12" />
-                        </StackPanel>
-                    </Button>
-
+    <workspace:WorkspaceHeader.Actions>
+        <controls:WrapRow Spacing="8" VerticalAlignment="Center" Distribute="False">
+            <Button Style="{StaticResource SmallHeaderAccentButtonStyle}" Click="AddIncomeSource_Click">
+                <StackPanel Orientation="Horizontal" Spacing="5">
+                    <FontIcon Glyph="&#xE710;" FontSize="11" />
+                    <TextBlock Text="Add Income Source" FontSize="12" />
                 </StackPanel>
-            </Grid>
+            </Button>
 
-            <!-- Loading Indicator -->
-            <ProgressBar IsIndeterminate="True" Visibility="{x:Bind ViewModel.IsLoading, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}}" />
+        </controls:WrapRow>
+    </workspace:WorkspaceHeader.Actions>
 
+    <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="24,16,24,24">
+        <StackPanel Spacing="16" MaxWidth="1400">
             <controls:MetricPanel>
                 <controls:KpiCardControl
                     Title="Active income" Subtitle="Monthly earnings"
@@ -56,14 +46,14 @@
 
             <!-- 3. Search & Filter Bar Card -->
             <Border Style="{StaticResource FluentSubtleCardStyle}" Padding="12,8">
-                <Grid ColumnSpacing="12">
+                <Grid controls:ResponsiveGrid.Mode="Search" ColumnSpacing="12">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="200" />
                     </Grid.ColumnDefinitions>
 
                     <!-- Search Input -->
-                    <TextBox Grid.Column="0" Text="{x:Bind ViewModel.SearchText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" PlaceholderText="Search income sources by name, note, or account..." VerticalAlignment="Center" />
+                    <TextBox Grid.Column="0" Text="{x:Bind ViewModel.SearchText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" PlaceholderText="Search name, note or account" VerticalAlignment="Center" />
 
                     <!-- Classification Filter -->
                     <ComboBox Grid.Column="1" ItemsSource="{x:Bind ViewModel.TypeFilterOptions}" SelectedItem="{x:Bind ViewModel.SelectedTypeFilter, Mode=TwoWay}" HorizontalAlignment="Stretch" VerticalAlignment="Center" PlaceholderText="All Types" />
@@ -79,7 +69,7 @@
                     <Border Width="56" Height="56" CornerRadius="28" Background="{ThemeResource SubtleFillColorSecondaryBrush}" HorizontalAlignment="Center" Margin="0,0,0,4">
                         <FontIcon Glyph="&#xEAFC;" FontSize="26" Foreground="{ThemeResource AccentFillColorDefaultBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
                     </Border>
-                    <TextBlock Text="No income streams yet" FontWeight="SemiBold" FontSize="16" Foreground="{ThemeResource TextFillColorPrimaryBrush}" HorizontalAlignment="Center" />
+                    <TextBlock Text="No income streams yet" TextWrapping="Wrap" TextAlignment="Center" FontWeight="SemiBold" FontSize="16" Foreground="{ThemeResource TextFillColorPrimaryBrush}" HorizontalAlignment="Center" />
                     <TextBlock Text="Define your salaries, freelance contracts, dividends, or recurring passive income to track your cash inflows." FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" HorizontalAlignment="Center" TextAlignment="Center" MaxWidth="440" TextWrapping="Wrap" />
                     <Button Style="{StaticResource SmallHeaderAccentButtonStyle}" Click="AddIncomeSource_Click" HorizontalAlignment="Center" Margin="0,8,0,0" Padding="14,6">
                         <StackPanel Orientation="Horizontal" Spacing="6">
@@ -113,28 +103,28 @@
                                         <ColumnDefinition Width="Auto" />
                                     </Grid.ColumnDefinitions>
 
-                                    <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                                    <Grid ColumnSpacing="8">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
                                         <!-- Stream Name -->
                                         <TextBlock Text="{x:Bind Name}"
                                                    FontWeight="SemiBold"
                                                    FontSize="14"
                                                    Foreground="{ThemeResource TextFillColorPrimaryBrush}"
                                                    TextTrimming="CharacterEllipsis"
-                                                   VerticalAlignment="Center"
-                                                   MaxWidth="170" />
+                                                   VerticalAlignment="Center" />
 
                                         <!-- Type Badge (ACTIVE / PASSIVE) -->
-                                        <Border Background="{ThemeResource SubtleFillColorSecondaryBrush}" CornerRadius="4" Padding="6,2" VerticalAlignment="Center">
+                                        <Border Grid.Column="1" Background="{ThemeResource SubtleFillColorSecondaryBrush}" CornerRadius="4" Padding="6,2" VerticalAlignment="Center">
                                             <TextBlock Text="{x:Bind DisplayType}" FontSize="9" FontWeight="SemiBold" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                                         </Border>
-                                    </StackPanel>
+                                    </Grid>
 
                                     <!-- 3-Dots Options Menu -->
                                     <Button Grid.Column="1"
-                                            Padding="4"
-                                            Background="Transparent"
-                                            BorderThickness="0"
-                                            CornerRadius="4"
+                                            Style="{StaticResource RowOptionsButtonStyle}"
                                             VerticalAlignment="Center"
                                             ToolTipService.ToolTip="Options">
                                         <FontIcon Glyph="&#xE712;" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
@@ -165,7 +155,7 @@
                                                Foreground="{ThemeResource TextFillColorPrimaryBrush}" />
 
                                     <!-- Subtitle: Expected Inflow & Cadence -->
-                                    <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
+                                    <controls:WrapRow Spacing="5" VerticalAlignment="Center" Distribute="False">
                                         <!-- Expected Amount (only when configured > 0) -->
                                         <StackPanel Orientation="Horizontal" Spacing="4" Visibility="{x:Bind HasExpectedAmount, Mode=OneTime, Converter={StaticResource BooleanToVisibilityConverter}}">
                                             <TextBlock Text="Exp:" FontSize="11" Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
@@ -181,7 +171,7 @@
                                         <TextBlock FontSize="11" Foreground="{ThemeResource TextFillColorTertiaryBrush}">
                                             <Run Text="{x:Bind TransactionCount}" /><Run Text=" logs" />
                                         </TextBlock>
-                                    </StackPanel>
+                                    </controls:WrapRow>
                                 </StackPanel>
 
                                 <!-- 3. Footer: Target Account & Date / Notes -->
@@ -198,10 +188,14 @@
                                             Padding="6,2"
                                             HorizontalAlignment="Left"
                                             Visibility="{x:Bind DefaultAssetName, Converter={StaticResource NullToVisibilityConverter}}">
-                                        <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                                        <Grid ColumnSpacing="4">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="Auto"/>
+                                                <ColumnDefinition Width="*"/>
+                                            </Grid.ColumnDefinitions>
                                             <FontIcon Glyph="&#xE8C7;" FontSize="10" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                                            <TextBlock Text="{x:Bind DefaultAssetName}" FontSize="10" FontWeight="Medium" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                                        </StackPanel>
+                                            <TextBlock Grid.Column="1" Text="{x:Bind DefaultAssetName}" TextTrimming="CharacterEllipsis" FontSize="10" FontWeight="Medium" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                        </Grid>
                                     </Border>
 
                                     <!-- Last Received Date -->

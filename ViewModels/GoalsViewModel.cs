@@ -320,9 +320,7 @@ public partial class GoalsViewModel : ObservableObject
         var assets = await _dataCacheService.GetAssetsAsync() ?? new List<Asset>();
 
         var dialog = new DeleteGoalDialog(goal, assets);
-        var result = await _dialogService.ShowDialogAsync(dialog);
-
-        if (result != ContentDialogResult.Primary) return;
+        if (!await dialog.ShowInPaneAsync()) return;
 
         string? refundAssetId = goal.CurrentAmount > 0 ? dialog.SelectedRefundAssetId : null;
 

@@ -25,6 +25,9 @@ public partial class SettingsViewModel : ObservableObject
     private readonly IDataCacheService _dataCacheService;
 
     [ObservableProperty]
+    private string displayName = string.Empty;
+
+    [ObservableProperty]
     private string firstName = string.Empty;
 
     [ObservableProperty]
@@ -51,12 +54,6 @@ public partial class SettingsViewModel : ObservableObject
     [ObservableProperty]
     private string initials = "U";
 
-    [ObservableProperty]
-    private string currentPassword = string.Empty;
-
-    [ObservableProperty]
-    private string newPassword = string.Empty;
-
     public string AppVersion
     {
         get
@@ -76,22 +73,13 @@ public partial class SettingsViewModel : ObservableObject
     }
 
     [ObservableProperty]
-    private string confirmPassword = string.Empty;
-
-    [ObservableProperty]
     private string selectedTheme = "Default";
 
     [ObservableProperty]
     private string apiBaseUrl = AppSettings.DefaultProductionApiUrl;
 
     [ObservableProperty]
-    private bool isSavingProfile;
-
-    [ObservableProperty]
     private bool isUploadingAvatar;
-
-    [ObservableProperty]
-    private bool isUpdatingPassword;
 
 
     [ObservableProperty]
@@ -102,6 +90,12 @@ public partial class SettingsViewModel : ObservableObject
 
     [ObservableProperty]
     private bool catalogUnavailable = !CountryCurrencyData.IsReady;
+
+    internal async Task WaitForCatalogAsync()
+    {
+        if (CatalogUnavailable && await App.CatalogReady && CatalogUnavailable)
+            await RetryCatalogAsync();
+    }
 
     [RelayCommand]
     private async Task RetryCatalogAsync()
@@ -164,6 +158,7 @@ public partial class SettingsViewModel : ObservableObject
 
     private void UpdateUserProperties(User user)
     {
+        DisplayName = user.FullName;
         FirstName = user.FirstName;
         LastName = user.LastName ?? string.Empty;
         Email = user.Email;
@@ -184,35 +179,25 @@ public partial class SettingsViewModel : ObservableObject
     }
 
     [RelayCommand]
-    public async Task PreviewAvatarAsync(XamlRoot? xamlRoot = null)
+    public async Task PreviewAvatarAsync()
     {
         var user = _authService.CurrentUser;
         if (user != null && !string.IsNullOrWhiteSpace(user.AvatarUrl))
         {
             var dialog = new AvatarPreviewDialog(user);
-            if (xamlRoot != null)
+            if (await dialog.ShowInPaneAsync())
             {
-                dialog.XamlRoot = xamlRoot;
-            }
-            else if (App.MainWindowInstance?.Content?.XamlRoot != null)
-            {
-                dialog.XamlRoot = App.MainWindowInstance.Content.XamlRoot;
-            }
-
-            var result = await dialog.ShowAsync();
-            if (dialog.ChangePhotoRequested)
-            {
-                await UploadAvatarAsync(xamlRoot);
+                await UploadAvatarAsync();
             }
         }
         else
         {
-            await UploadAvatarAsync(xamlRoot);
+            await UploadAvatarAsync();
         }
     }
 
     [RelayCommand]
-    public async Task UploadAvatarAsync(XamlRoot? xamlRoot = null)
+    public async Task UploadAvatarAsync()
     {
         if (IsUploadingAvatar) return;
 
@@ -236,38 +221,25 @@ public partial class SettingsViewModel : ObservableObject
 
             // Open 360x360 Crop & Zoom Selector
             var cropDialog = new CropAvatarDialog(file.Path);
-            if (xamlRoot != null)
-            {
-                cropDialog.XamlRoot = xamlRoot;
-            }
-            else if (App.MainWindowInstance?.Content?.XamlRoot != null)
-            {
-                cropDialog.XamlRoot = App.MainWindowInstance.Content.XamlRoot;
-            }
-
-            var cropResult = await cropDialog.ShowAsync();
-            if (cropResult != ContentDialogResult.Primary || string.IsNullOrWhiteSpace(cropDialog.CroppedFilePath))
+            if (!await cropDialog.ShowInPaneAsync() || string.IsNullOrWhiteSpace(cropDialog.CroppedFilePath))
             {
                 return;
             }
 
             IsUploadingAvatar = true;
 
-            using (_busyIndicatorService.BeginBusy("Uploading profile photo..."))
+            var success = await _authService.UploadAvatarAsync(cropDialog.CroppedFilePath);
+            if (success)
             {
-                var success = await _authService.UploadAvatarAsync(cropDialog.CroppedFilePath);
-                if (success)
+                if (_authService.CurrentUser != null)
                 {
-                    if (_authService.CurrentUser != null)
-                    {
-                        UpdateUserProperties(_authService.CurrentUser);
-                    }
-                    await _dialogService.ShowMessageAsync("Photo Updated", "Your profile photo has been updated successfully.");
+                    UpdateUserProperties(_authService.CurrentUser);
                 }
-                else
-                {
-                    await _dialogService.ShowErrorAsync("Failed to upload profile photo. Please try again.");
-                }
+                await _dialogService.ShowMessageAsync("Photo Updated", "Your profile photo has been updated successfully.");
+            }
+            else
+            {
+                await _dialogService.ShowErrorAsync("Failed to upload profile photo. Please try again.");
             }
         }
         catch (Exception ex)
@@ -295,133 +267,113 @@ public partial class SettingsViewModel : ObservableObject
 
         IsUploadingAvatar = true;
 
-        using (_busyIndicatorService.BeginBusy("Removing profile photo..."))
+        try
         {
-            try
+            var success = await _authService.RemoveAvatarAsync();
+            if (success)
             {
-                var success = await _authService.RemoveAvatarAsync();
-                if (success)
+                if (_authService.CurrentUser != null)
                 {
-                    if (_authService.CurrentUser != null)
-                    {
-                        UpdateUserProperties(_authService.CurrentUser);
-                    }
-                    await _dialogService.ShowMessageAsync("Photo Removed", "Your profile photo has been removed.");
+                    UpdateUserProperties(_authService.CurrentUser);
                 }
-                else
-                {
-                    await _dialogService.ShowErrorAsync("Failed to remove profile photo.");
-                }
+                await _dialogService.ShowMessageAsync("Photo Removed", "Your profile photo has been removed.");
             }
-            catch (Exception ex)
+            else
             {
-                await _dialogService.ShowErrorAsync(ex.Message);
+                await _dialogService.ShowErrorAsync("Failed to remove profile photo.");
             }
-            finally
-            {
-                IsUploadingAvatar = false;
-            }
+        }
+        catch (Exception ex)
+        {
+            await _dialogService.ShowErrorAsync(ex.Message);
+        }
+        finally
+        {
+            IsUploadingAvatar = false;
         }
     }
 
-    [RelayCommand]
-    private async Task SaveProfileAsync()
+    internal async ValueTask<bool> SaveProfileAsync(string firstName, string lastName, string? country, string? currency)
     {
-        if (string.IsNullOrWhiteSpace(FirstName))
+        if (string.IsNullOrWhiteSpace(firstName))
         {
             await _dialogService.ShowErrorAsync("First name is required.");
-            return;
+            return false;
         }
 
-        if (CountryCurrencyData.FindCountry(Country) == null || CountryCurrencyData.FindCurrency(Currency) == null)
+        if (CountryCurrencyData.FindCountry(country) == null || CountryCurrencyData.FindCurrency(currency) == null)
         {
             await _dialogService.ShowErrorAsync("Load and select a country and currency before saving.");
-            return;
+            return false;
         }
-        IsSavingProfile = true;
 
-        using (_busyIndicatorService.BeginBusy("Saving profile changes..."))
+        try
         {
-            try
+            var req = new UpdateProfileRequest
             {
-                var req = new UpdateProfileRequest
-                {
-                    FirstName = FirstName.Trim(),
-                    LastName = string.IsNullOrWhiteSpace(LastName) ? null : LastName.Trim(),
-                    Country = Country?.Trim().ToUpperInvariant() ?? "IN",
-                    Currency = Currency?.Trim().ToUpperInvariant() ?? "INR"
-                };
+                FirstName = firstName.Trim(),
+                LastName = string.IsNullOrWhiteSpace(lastName) ? null : lastName.Trim(),
+                Country = country?.Trim().ToUpperInvariant() ?? "IN",
+                Currency = currency?.Trim().ToUpperInvariant() ?? "INR"
+            };
 
-                var success = await _authService.UpdateProfileAsync(req);
-                if (success)
-                {
-                    await _dialogService.ShowMessageAsync("Success", "Profile updated successfully.");
-                }
-                else
-                {
-                    await _dialogService.ShowErrorAsync("Failed to update profile.");
-                }
-            }
-            catch (Exception ex)
+            var success = await _authService.UpdateProfileAsync(req);
+            if (success)
             {
-                await _dialogService.ShowErrorAsync(ex.Message);
+                await _dialogService.ShowMessageAsync("Success", "Profile updated successfully.");
+                return true;
             }
-            finally
+            else
             {
-                IsSavingProfile = false;
+                await _dialogService.ShowErrorAsync("Failed to update profile.");
             }
         }
+        catch (Exception ex)
+        {
+            await _dialogService.ShowErrorAsync(ex.Message);
+        }
+        return false;
     }
 
-    [RelayCommand]
-    private async Task ChangePasswordAsync()
+    internal async ValueTask<bool> ChangePasswordAsync(string currentPassword, string newPassword, string confirmPassword)
     {
-        if (string.IsNullOrWhiteSpace(CurrentPassword))
+        if (string.IsNullOrWhiteSpace(currentPassword))
         {
             await _dialogService.ShowErrorAsync("Please enter your current password.");
-            return;
+            return false;
         }
 
-        if (string.IsNullOrWhiteSpace(NewPassword) || NewPassword.Length < 6)
+        if (string.IsNullOrWhiteSpace(newPassword) || newPassword.Length < 6)
         {
             await _dialogService.ShowErrorAsync("New password must be at least 6 characters.");
-            return;
+            return false;
         }
 
-        if (NewPassword != ConfirmPassword)
+        if (newPassword != confirmPassword)
         {
             await _dialogService.ShowErrorAsync("New passwords do not match.");
-            return;
+            return false;
         }
 
-        IsUpdatingPassword = true;
 
-        using (_busyIndicatorService.BeginBusy("Updating account password..."))
+        try
         {
-            try
+            var success = await _authService.UpdatePasswordAsync(currentPassword, newPassword);
+            if (success)
             {
-                var success = await _authService.UpdatePasswordAsync(CurrentPassword, NewPassword);
-                if (success)
-                {
-                    CurrentPassword = string.Empty;
-                    NewPassword = string.Empty;
-                    ConfirmPassword = string.Empty;
-                    await _dialogService.ShowMessageAsync("Success", "Password changed successfully.");
-                }
-                else
-                {
-                    await _dialogService.ShowErrorAsync("Failed to change password. Please verify your current password.");
-                }
+                await _dialogService.ShowMessageAsync("Success", "Password changed successfully.");
+                return true;
             }
-            catch (Exception ex)
+            else
             {
-                await _dialogService.ShowErrorAsync(ex.Message);
-            }
-            finally
-            {
-                IsUpdatingPassword = false;
+                await _dialogService.ShowErrorAsync("Failed to change password. Please verify your current password.");
             }
         }
+        catch (Exception ex)
+        {
+            await _dialogService.ShowErrorAsync(ex.Message);
+        }
+        return false;
     }
 
     [RelayCommand]
@@ -462,7 +414,7 @@ public partial class SettingsViewModel : ObservableObject
     }
 
     [RelayCommand]
-    public async Task ResetDataAsync(XamlRoot? xamlRoot = null)
+    public async Task ResetDataAsync()
     {
         if (IsResettingData || IsDeletingAccount) return;
 
@@ -473,17 +425,7 @@ public partial class SettingsViewModel : ObservableObject
             warningTitle: "Irreversible Action Warning",
             warningMessage: "All recorded financial data across your workspace will be wiped permanently.");
 
-        if (xamlRoot != null)
-        {
-            dialog.XamlRoot = xamlRoot;
-        }
-        else if (App.MainWindowInstance?.Content?.XamlRoot != null)
-        {
-            dialog.XamlRoot = App.MainWindowInstance.Content.XamlRoot;
-        }
-
-        var result = await dialog.ShowAsync();
-        if (result != ContentDialogResult.Primary || string.IsNullOrWhiteSpace(dialog.ConfirmedPassword))
+        if (!await dialog.ShowInPaneAsync() || string.IsNullOrWhiteSpace(dialog.ConfirmedPassword))
         {
             return;
         }
@@ -517,7 +459,7 @@ public partial class SettingsViewModel : ObservableObject
     }
 
     [RelayCommand]
-    public async Task DeleteAccountAsync(XamlRoot? xamlRoot = null)
+    public async Task DeleteAccountAsync()
     {
         if (IsResettingData || IsDeletingAccount) return;
 
@@ -528,17 +470,7 @@ public partial class SettingsViewModel : ObservableObject
             warningTitle: "Critical Danger: Account Deletion",
             warningMessage: "This will completely destroy your account and all cloud data. This action CANNOT be reversed.");
 
-        if (xamlRoot != null)
-        {
-            dialog.XamlRoot = xamlRoot;
-        }
-        else if (App.MainWindowInstance?.Content?.XamlRoot != null)
-        {
-            dialog.XamlRoot = App.MainWindowInstance.Content.XamlRoot;
-        }
-
-        var result = await dialog.ShowAsync();
-        if (result != ContentDialogResult.Primary || string.IsNullOrWhiteSpace(dialog.ConfirmedPassword))
+        if (!await dialog.ShowInPaneAsync() || string.IsNullOrWhiteSpace(dialog.ConfirmedPassword))
         {
             return;
         }

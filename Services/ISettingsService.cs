@@ -9,6 +9,7 @@ public interface ISettingsService
 {
     AppSettings Settings { get; }
     void SaveSettings();
+    void RefreshCurrency();
     string GetCurrencySymbol(string currencyCode);
     event Action<string>? ThemeChanged;
     event Action<string>? CurrencyChanged;
@@ -56,6 +57,12 @@ public class SettingsService : ISettingsService
 
         Settings = new AppSettings();
         Settings.CurrencySymbol = GetCurrencySymbol(Settings.PreferredCurrency);
+    }
+
+    public void RefreshCurrency()
+    {
+        Settings.CurrencySymbol = GetCurrencySymbol(Settings.PreferredCurrency);
+        CurrencyChanged?.Invoke(Settings.PreferredCurrency);
     }
 
     public void SaveSettings()

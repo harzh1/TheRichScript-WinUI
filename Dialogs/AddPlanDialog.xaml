@@ -1,84 +1,78 @@
-<ContentDialog
+<UserControl
     x:Class="TheRichScript_WinUI.Dialogs.AddPlanDialog"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    Title="New Plan or Quick Add Template"
-    PrimaryButtonText="Save"
-    CloseButtonText="Cancel"
-    CornerRadius="12"
-    DefaultButton="Primary">
+    xmlns:layout="using:TheRichScript_WinUI.Controls"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
-    <ScrollViewer VerticalScrollBarVisibility="Auto" MaxHeight="550">
-        <StackPanel Spacing="16" Width="400">
-            <!-- Validation Error Bar -->
-            <InfoBar x:Name="DialogErrorBar" Severity="Error" IsOpen="False" IsClosable="True" />
+    <StackPanel Spacing="16">
+        <!-- Validation Error Bar -->
+        <InfoBar x:Name="DialogErrorBar" Severity="Error" IsOpen="False" IsClosable="True" />
 
-            <!-- Plan Name -->
-            <StackPanel Spacing="6">
-                <TextBlock Text="Template / Plan Name" Style="{StaticResource StatLabelTextStyle}" />
-                <TextBox x:Name="NameBox" PlaceholderText="e.g. Coffee, Fuel, Netflix, House Rent" />
-            </StackPanel>
-
-            <!-- Plan Mode (Recurring vs Manual Quick Add) -->
-            <StackPanel Spacing="6">
-                <TextBlock Text="Plan Schedule Type" Style="{StaticResource StatLabelTextStyle}" />
-                <RadioButtons x:Name="ScheduleRadioButtons" SelectedIndex="0" MaxColumns="2" SelectionChanged="ScheduleRadioButtons_SelectionChanged">
-                    <RadioButton Content="Recurring (Auto-processed)" Tag="RECURRING" IsChecked="True" />
-                    <RadioButton Content="Quick Add Template" Tag="MANUAL" />
-                </RadioButtons>
-            </StackPanel>
-
-            <!-- Expense vs Income -->
-            <StackPanel Spacing="6">
-                <TextBlock Text="Flow Type" Style="{StaticResource StatLabelTextStyle}" />
-                <RadioButtons x:Name="TxTypeRadioButtons" SelectedIndex="0" MaxColumns="2">
-                    <RadioButton Content="Expense" Tag="EXPENSE" IsChecked="True" />
-                    <RadioButton Content="Income / Salary" Tag="INCOME" />
-                </RadioButtons>
-            </StackPanel>
-
-            <!-- Amount -->
-            <StackPanel Spacing="6">
-                <TextBlock x:Name="AmountLabel" Text="Amount" Style="{StaticResource StatLabelTextStyle}" />
-                <NumberBox x:Name="AmountNumberBox" Minimum="0" Value="0" SpinButtonPlacementMode="Inline" SmallChange="1" LargeChange="10" PlaceholderText="0.00" />
-            </StackPanel>
-
-            <!-- Category Selector (List of categories + Create New Category option) -->
-            <StackPanel Spacing="6">
-                <TextBlock Text="Category" Style="{StaticResource StatLabelTextStyle}" />
-                <ComboBox x:Name="CategoryComboBox" PlaceholderText="Choose a category..." HorizontalAlignment="Stretch" SelectionChanged="CategoryComboBox_SelectionChanged" />
-                <TextBox x:Name="NewCategoryTextBox" PlaceholderText="Enter new category name (e.g. GYM, BILLS)..." Visibility="Collapsed" />
-            </StackPanel>
-
-            <!-- Source Asset -->
-            <StackPanel Spacing="6">
-                <TextBlock Text="Account (Source Asset)" Style="{StaticResource StatLabelTextStyle}" />
-                <ComboBox x:Name="SourceAssetComboBox" HorizontalAlignment="Stretch" DisplayMemberPath="DisplayNameWithBalance" SelectedValuePath="Id" />
-            </StackPanel>
-
-            <!-- Frequency (for recurring) -->
-            <StackPanel x:Name="FrequencyPanel" Spacing="6">
-                <TextBlock Text="Frequency" Style="{StaticResource StatLabelTextStyle}" />
-                <ComboBox x:Name="FrequencyComboBox" HorizontalAlignment="Stretch" SelectedIndex="2" SelectionChanged="FrequencyComboBox_SelectionChanged">
-                    <ComboBoxItem Content="Daily" Tag="DAILY" />
-                    <ComboBoxItem Content="Weekly" Tag="WEEKLY" />
-                    <ComboBoxItem Content="Monthly" Tag="MONTHLY" />
-                    <ComboBoxItem Content="Yearly" Tag="YEARLY" />
-                </ComboBox>
-            </StackPanel>
-
-            <!-- Next Due Date -->
-            <StackPanel x:Name="DueDatePanel" Spacing="6">
-                <Grid>
-                    <TextBlock Text="Next Due Date" Style="{StaticResource StatLabelTextStyle}" VerticalAlignment="Center" />
-                    <StackPanel Orientation="Horizontal" Spacing="6" HorizontalAlignment="Right">
-                        <Button x:Name="TodayButton" Content="Today" Click="SetDateToday_Click" Padding="8,2" FontSize="11" />
-                        <Button x:Name="NextCycleButton" Content="Next Cycle" Click="SetDateNextCycle_Click" Padding="8,2" FontSize="11" />
-                    </StackPanel>
-                </Grid>
-                <CalendarDatePicker x:Name="DatePicker" HorizontalAlignment="Stretch" DateChanged="DatePicker_DateChanged" />
-                <TextBlock x:Name="ScheduleSummaryText" Foreground="{ThemeResource TextFillColorSecondaryBrush}" FontSize="11" TextWrapping="Wrap" />
-            </StackPanel>
+        <!-- Plan Name -->
+        <StackPanel Spacing="6">
+            <TextBlock Text="Template / Plan Name" Style="{StaticResource StatLabelTextStyle}" />
+            <TextBox x:Name="NameBox" PlaceholderText="e.g. Coffee or rent" />
         </StackPanel>
-    </ScrollViewer>
-</ContentDialog>
+
+        <!-- Plan Mode (Recurring vs Manual Quick Add) -->
+        <StackPanel Spacing="6">
+            <TextBlock Text="Plan Schedule Type" Style="{StaticResource StatLabelTextStyle}" />
+            <RadioButtons x:Name="ScheduleRadioButtons" SelectedIndex="0" MaxColumns="2" SelectionChanged="ScheduleRadioButtons_SelectionChanged">
+                <RadioButton Content="Recurring (Auto-processed)" Tag="RECURRING" IsChecked="True" />
+                <RadioButton Content="Quick Add Template" Tag="MANUAL" />
+            </RadioButtons>
+        </StackPanel>
+
+        <!-- Expense vs Income -->
+        <StackPanel Spacing="6">
+            <TextBlock Text="Flow Type" Style="{StaticResource StatLabelTextStyle}" />
+            <RadioButtons x:Name="TxTypeRadioButtons" SelectedIndex="0" MaxColumns="2">
+                <RadioButton Content="Expense" Tag="EXPENSE" IsChecked="True" />
+                <RadioButton Content="Income / Salary" Tag="INCOME" />
+            </RadioButtons>
+        </StackPanel>
+
+        <!-- Amount -->
+        <StackPanel Spacing="6">
+            <TextBlock x:Name="AmountLabel" Text="Amount" Style="{StaticResource StatLabelTextStyle}" />
+            <NumberBox x:Name="AmountNumberBox" Minimum="0" Value="0" SpinButtonPlacementMode="Inline" SmallChange="1" LargeChange="10" PlaceholderText="0.00" />
+        </StackPanel>
+
+        <!-- Category Selector (List of categories + Create New Category option) -->
+        <StackPanel Spacing="6">
+            <TextBlock Text="Category" Style="{StaticResource StatLabelTextStyle}" />
+            <ComboBox x:Name="CategoryComboBox" PlaceholderText="Choose a category..." HorizontalAlignment="Stretch" SelectionChanged="CategoryComboBox_SelectionChanged" />
+            <TextBox x:Name="NewCategoryTextBox" PlaceholderText="New category, e.g. Bills" Visibility="Collapsed" />
+        </StackPanel>
+
+        <!-- Source Asset -->
+        <StackPanel Spacing="6">
+            <TextBlock Text="Account (Source Asset)" Style="{StaticResource StatLabelTextStyle}" />
+            <ComboBox x:Name="SourceAssetComboBox" HorizontalAlignment="Stretch" DisplayMemberPath="DisplayNameWithBalance" SelectedValuePath="Id" />
+        </StackPanel>
+
+        <!-- Frequency (for recurring) -->
+        <StackPanel x:Name="FrequencyPanel" Spacing="6">
+            <TextBlock Text="Frequency" Style="{StaticResource StatLabelTextStyle}" />
+            <ComboBox x:Name="FrequencyComboBox" HorizontalAlignment="Stretch" SelectedIndex="2" SelectionChanged="FrequencyComboBox_SelectionChanged">
+                <ComboBoxItem Content="Daily" Tag="DAILY" />
+                <ComboBoxItem Content="Weekly" Tag="WEEKLY" />
+                <ComboBoxItem Content="Monthly" Tag="MONTHLY" />
+                <ComboBoxItem Content="Yearly" Tag="YEARLY" />
+            </ComboBox>
+        </StackPanel>
+
+        <!-- Next Due Date -->
+        <StackPanel x:Name="DueDatePanel" Spacing="6">
+            <layout:WrapRow>
+                <TextBlock Text="Next Due Date" Style="{StaticResource StatLabelTextStyle}" VerticalAlignment="Center" />
+                <StackPanel Orientation="Horizontal" Spacing="6" HorizontalAlignment="Right">
+                    <Button x:Name="TodayButton" Content="Today" Click="SetDateToday_Click" Padding="8,2" FontSize="11" />
+                    <Button x:Name="NextCycleButton" Content="Next Cycle" Click="SetDateNextCycle_Click" Padding="8,2" FontSize="11" />
+                </StackPanel>
+            </layout:WrapRow>
+            <CalendarDatePicker x:Name="DatePicker" HorizontalAlignment="Stretch" DateChanged="DatePicker_DateChanged" />
+            <TextBlock x:Name="ScheduleSummaryText" Foreground="{ThemeResource TextFillColorSecondaryBrush}" FontSize="11" TextWrapping="Wrap" />
+        </StackPanel>
+    </StackPanel>
+</UserControl>

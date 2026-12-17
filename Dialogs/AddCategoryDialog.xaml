@@ -1,33 +1,28 @@
-<ContentDialog
+<UserControl
     x:Class="TheRichScript_WinUI.Dialogs.AddCategoryDialog"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    Title="Category &amp; Budget Limit"
-    PrimaryButtonText="Save Category"
-    CloseButtonText="Cancel"
-    CornerRadius="12"
-    DefaultButton="Primary">
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
-    <StackPanel Spacing="16" Width="380">
+    <StackPanel Spacing="16">
         <!-- Validation Error Bar -->
         <InfoBar x:Name="DialogErrorBar" Severity="Error" IsOpen="False" IsClosable="True" />
 
         <!-- Category Name -->
         <StackPanel Spacing="6">
             <TextBlock Text="Category Name" Style="{StaticResource StatLabelTextStyle}" />
-            <TextBox x:Name="NameBox" PlaceholderText="e.g. GROCERIES, DINE OUT, ENTERTAINMENT" />
+            <TextBox x:Name="NameBox" PlaceholderText="e.g. Groceries" />
         </StackPanel>
 
         <!-- Monthly Limit -->
         <StackPanel Spacing="6">
-            <TextBlock x:Name="MonthlyLimitLabel" Text="Monthly Budget Limit (Optional, 0 for none)" Style="{StaticResource StatLabelTextStyle}" />
+            <TextBlock TextWrapping="Wrap" x:Name="MonthlyLimitLabel" Text="Monthly Budget Limit (Optional, 0 for none)" Style="{StaticResource StatLabelTextStyle}" />
             <NumberBox x:Name="MonthlyLimitNumberBox" Minimum="0" Value="0" SpinButtonPlacementMode="Inline" PlaceholderText="0.00" />
         </StackPanel>
 
         <!-- Yearly Limit -->
         <StackPanel Spacing="6">
-            <TextBlock x:Name="YearlyLimitLabel" Text="Yearly Budget Limit (Optional, 0 for none)" Style="{StaticResource StatLabelTextStyle}" />
+            <TextBlock TextWrapping="Wrap" x:Name="YearlyLimitLabel" Text="Yearly Budget Limit (Optional, 0 for none)" Style="{StaticResource StatLabelTextStyle}" />
             <NumberBox x:Name="YearlyLimitNumberBox" Minimum="0" Value="0" SpinButtonPlacementMode="Inline" PlaceholderText="0.00" />
         </StackPanel>
     </StackPanel>
-</ContentDialog>
+</UserControl>

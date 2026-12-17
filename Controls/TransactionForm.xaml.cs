@@ -9,9 +9,9 @@ using TheRichScript_WinUI.Services;
 using Windows.Storage.Pickers;
 using WinRT.Interop;
 
-namespace TheRichScript_WinUI.Dialogs;
+namespace TheRichScript_WinUI.Controls;
 
-public sealed partial class AddTransactionDialog : ContentDialog
+public sealed partial class TransactionForm : UserControl
 {
     private readonly List<Asset> _assets;
     private readonly List<string> _availableCategories;
@@ -26,14 +26,13 @@ public sealed partial class AddTransactionDialog : ContentDialog
     public UpdateTransactionRequest? UpdateResult { get; private set; }
     public bool IsEditMode => _existingTransaction != null;
 
-    public AddTransactionDialog(
+    public TransactionForm(
         List<Asset> assets,
         List<string> availableCategories,
         List<IncomeSource> availableIncomeSources,
         Transaction? existingTransaction = null)
     {
         InitializeComponent();
-        RequestedTheme = (App.MainWindowInstance?.Content as FrameworkElement)?.RequestedTheme ?? ElementTheme.Default;
 
         _assets = assets;
         _availableCategories = availableCategories;
@@ -78,9 +77,6 @@ public sealed partial class AddTransactionDialog : ContentDialog
 
         if (existingTransaction != null)
         {
-            Title = "Edit Transaction";
-            PrimaryButtonText = "Save Changes";
-
             // Pre-select Type
             if (existingTransaction.IsIncome)
             {
@@ -174,7 +170,6 @@ public sealed partial class AddTransactionDialog : ContentDialog
         NumericInputHelper.Attach(TargetAmountNumberBox, allowDecimals: true, allowNegative: false);
         NumericInputHelper.Attach(ExchangeRateNumberBox, allowDecimals: true, allowNegative: false);
 
-        PrimaryButtonClick += AddTransactionDialog_PrimaryButtonClick;
     }
 
     private void ShowError(string message)
@@ -402,25 +397,23 @@ public sealed partial class AddTransactionDialog : ContentDialog
         }
     }
 
-    private void AddTransactionDialog_PrimaryButtonClick(ContentDialog sender, ContentDialogButtonClickEventArgs args)
+    internal bool TrySubmit()
     {
         HideError();
 
         var amount = AmountNumberBox.Value;
         if (double.IsNaN(amount) || amount <= 0)
         {
-            args.Cancel = true;
             ShowError("Please enter a valid amount greater than 0.");
             AmountNumberBox.Focus(FocusState.Programmatic);
-            return;
+            return false;
         }
 
         if (AssetComboBox.SelectedItem is not Asset selectedAsset)
         {
-            args.Cancel = true;
             ShowError("Please select an Account / Asset.");
             AssetComboBox.Focus(FocusState.Programmatic);
-            return;
+            return false;
         }
 
         var isIncome = (TypeRadioButtons.SelectedItem as RadioButton)?.Tag?.ToString() == "INCOME";
@@ -438,10 +431,9 @@ public sealed partial class AddTransactionDialog : ContentDialog
                     incomeSourceName = NewIncomeSourceTextBox.Text.Trim();
                     if (string.IsNullOrWhiteSpace(incomeSourceName))
                     {
-                        args.Cancel = true;
                         ShowError("Please enter an income source name.");
                         NewIncomeSourceTextBox.Focus(FocusState.Programmatic);
-                        return;
+                        return false;
                     }
                 }
                 else
@@ -468,10 +460,9 @@ public sealed partial class AddTransactionDialog : ContentDialog
                     category = NewCategoryTextBox.Text.Trim();
                     if (string.IsNullOrWhiteSpace(category))
                     {
-                        args.Cancel = true;
                         ShowError("Please enter a new category name.");
                         NewCategoryTextBox.Focus(FocusState.Programmatic);
-                        return;
+                        return false;
                     }
                 }
                 else
@@ -482,10 +473,9 @@ public sealed partial class AddTransactionDialog : ContentDialog
 
             if (string.IsNullOrWhiteSpace(category))
             {
-                args.Cancel = true;
                 ShowError("Please select or enter a category.");
                 CategoryComboBox.Focus(FocusState.Programmatic);
-                return;
+                return false;
             }
         }
 
@@ -506,10 +496,9 @@ public sealed partial class AddTransactionDialog : ContentDialog
             {
                 if (er <= 0)
                 {
-                    args.Cancel = true;
                     ShowError("Exchange rate must be greater than 0.");
                     ExchangeRateNumberBox.Focus(FocusState.Programmatic);
-                    return;
+                    return false;
                 }
                 exchangeRate = er;
             }
@@ -519,10 +508,9 @@ public sealed partial class AddTransactionDialog : ContentDialog
             {
                 if (ta <= 0)
                 {
-                    args.Cancel = true;
                     ShowError("Converted account amount must be greater than 0.");
                     TargetAmountNumberBox.Focus(FocusState.Programmatic);
-                    return;
+                    return false;
                 }
                 targetAmount = ta;
             }
@@ -562,5 +550,6 @@ public sealed partial class AddTransactionDialog : ContentDialog
                 ReceiptFilePath = string.IsNullOrWhiteSpace(ReceiptPathBox.Text) ? null : ReceiptPathBox.Text
             };
         }
+        return true;
     }
 }

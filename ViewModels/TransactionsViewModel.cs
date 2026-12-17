@@ -24,7 +24,7 @@ public partial class TransactionsViewModel : ObservableObject
     private List<Category>? _displayedCategories;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowEndOfTransactions))]
+    [NotifyPropertyChangedFor(nameof(ShowEmptyTransactions))]
     private bool isLoading;
 
     [ObservableProperty]
@@ -35,7 +35,11 @@ public partial class TransactionsViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(ShowEndOfTransactions))]
     private bool hasMoreTransactions;
 
-    public bool ShowEndOfTransactions => !HasMoreTransactions && FilteredTransactions.Count > 0 && !IsLoading && !IsLoadingMore;
+    // Keep the existing footer in layout during refresh. Removing it clamps the
+    // ScrollViewer offset when the user is at the end of the list.
+    public bool ShowEndOfTransactions => !HasMoreTransactions && FilteredTransactions.Count > 0 && !IsLoadingMore;
+    private bool _hasResults;
+    public bool ShowEmptyTransactions => _hasResults && FilteredTransactions.Count == 0 && !IsLoading;
 
     [ObservableProperty]
     private int currentPage = 1;
@@ -114,6 +118,7 @@ public partial class TransactionsViewModel : ObservableObject
 
     public void Detach()
     {
+        _query?.Cancel();
         _settingsService.CurrencyChanged -= OnCurrencyChanged;
         _dataCacheService.DataUpdated -= OnDataUpdated;
     }
@@ -146,12 +151,16 @@ public partial class TransactionsViewModel : ObservableObject
         if (cats != null && !ReferenceEquals(cats, _displayedCategories))
         {
             _displayedCategories = cats;
+            if (Categories.Count == cats.Count + 1 && Categories.Skip(1).SequenceEqual(cats.Select(c => c.Name)))
+                return;
+            var selected = SelectedCategory;
             Categories.Clear();
             Categories.Add("ALL");
             foreach (var cat in cats)
             {
                 Categories.Add(cat.Name);
             }
+            SelectedCategory = Categories.Contains(selected) ? selected : "ALL";
         }
     }
 
@@ -179,140 +188,85 @@ public partial class TransactionsViewModel : ObservableObject
         }
     }
 
+    private CancellationTokenSource? _query;
+
     [RelayCommand]
-    public async Task LoadTransactionsAsync(bool resetPage = true)
+    public Task LoadTransactionsAsync(bool resetPage = true) =>
+        resetPage ? QueryAsync(append: false) : LoadMoreTransactionsAsync();
+
+    [RelayCommand]
+    public Task LoadMoreTransactionsAsync() =>
+        _query != null || IsLoading || !HasMoreTransactions ? Task.CompletedTask : QueryAsync(append: true);
+
+    private async Task QueryAsync(bool append, bool debounce = false)
     {
-        var authService = App.GetService<IAuthService>();
-        if (authService != null && !authService.IsAuthenticated) return;
+        if (!App.GetService<IAuthService>().IsAuthenticated) return;
 
-        if (IsLoading) return;
-        IsLoading = true;
-
-        if (resetPage)
-        {
-            CurrentPage = 1;
-            HasMoreTransactions = true;
-        }
-
+        using var request = new CancellationTokenSource();
+        var previous = _query;
+        _query = request;
+        previous?.Cancel();
+        IsLoadingMore = append;
+        IsLoading = !append && !debounce;
         try
         {
-            var filters = _dataCacheService.RevalidateAsync(DataCacheType.Categories | DataCacheType.Assets);
+            if (debounce)
+            {
+                await Task.Delay(250, request.Token);
+                request.Token.ThrowIfCancellationRequested();
+                IsLoading = true;
+            }
+            var page = append ? CurrentPage + 1 : 1;
+            var filters = append ? Task.CompletedTask :
+                _dataCacheService.RevalidateAsync(DataCacheType.Categories | DataCacheType.Assets);
             var transactions = _transactionService.GetTransactionsAsync(
-                category: SelectedCategory,
-                type: SelectedType,
-                startDate: StartDate?.UtcDateTime,
-                endDate: EndDate?.UtcDateTime,
-                page: CurrentPage,
-                limit: PageSize,
-                search: SearchText);
-
-            await filters;
+                category: SelectedCategory, type: SelectedType,
+                startDate: StartDate?.UtcDateTime, endDate: EndDate?.UtcDateTime,
+                page: page, limit: PageSize, search: SearchText, cancellationToken: request.Token);
+            await Task.WhenAll(filters, transactions);
+            request.Token.ThrowIfCancellationRequested();
             var res = await transactions;
-
             if (res.Success && res.Data != null)
             {
                 PopulateAccountDisplays(res.Data);
-
-                if (!resetPage)
+                if (append)
                 {
                     foreach (var tx in res.Data) FilteredTransactions.Add(tx);
                 }
                 else if (!FilteredTransactions.SequenceEqual(res.Data))
-                {
-                    // One binding update instead of clearing and inserting every row again.
                     FilteredTransactions = new ObservableCollection<Transaction>(res.Data);
-                }
 
-                if (res.Meta != null)
-                {
-                    TotalCount = res.Meta.Total;
-                    HasMoreTransactions = res.Meta.HasMore;
-                }
-                else
-                {
-                    HasMoreTransactions = res.Data.Count >= PageSize;
-                }
-
+                _hasResults = true;
+                CurrentPage = page;
+                if (res.Meta != null) TotalCount = res.Meta.Total;
+                HasMoreTransactions = res.Meta?.HasMore ?? res.Data.Count >= PageSize;
                 UpdateSummaryTotals();
-                OnPropertyChanged(nameof(ShowEndOfTransactions));
             }
+            else if (append) HasMoreTransactions = false;
             else if (!string.IsNullOrEmpty(res.Error))
-            {
                 await _dialogService.ShowErrorAsync(res.Error, "Error loading transactions");
-            }
         }
+        catch (Exception) when (request.IsCancellationRequested) { }
         catch (Exception ex)
         {
-            await _dialogService.ShowErrorAsync(ex.Message, "Error loading transactions");
+            if (append) HasMoreTransactions = false;
+            else await _dialogService.ShowErrorAsync(ex.Message, "Error loading transactions");
         }
         finally
         {
-            IsLoading = false;
-            OnPropertyChanged(nameof(ShowEndOfTransactions));
-        }
-    }
-
-    [RelayCommand]
-    public async Task LoadMoreTransactionsAsync()
-    {
-        if (IsLoading || IsLoadingMore || !HasMoreTransactions) return;
-        IsLoadingMore = true;
-
-        var nextPage = CurrentPage + 1;
-
-        try
-        {
-            var res = await _transactionService.GetTransactionsAsync(
-                category: SelectedCategory,
-                type: SelectedType,
-                startDate: StartDate?.UtcDateTime,
-                endDate: EndDate?.UtcDateTime,
-                page: nextPage,
-                limit: PageSize,
-                search: SearchText);
-
-            if (res.Success && res.Data != null)
+            if (_query == request)
             {
-                PopulateAccountDisplays(res.Data);
-
-                foreach (var tx in res.Data)
-                {
-                    FilteredTransactions.Add(tx);
-                }
-
-                CurrentPage = nextPage;
-
-                if (res.Meta != null)
-                {
-                    TotalCount = res.Meta.Total;
-                    HasMoreTransactions = res.Meta.HasMore;
-                }
-                else
-                {
-                    HasMoreTransactions = res.Data.Count >= PageSize;
-                }
-
-                UpdateSummaryTotals();
+                _query = null;
+                IsLoading = IsLoadingMore = false;
                 OnPropertyChanged(nameof(ShowEndOfTransactions));
+                OnPropertyChanged(nameof(ShowEmptyTransactions));
             }
-            else
-            {
-                HasMoreTransactions = false;
-            }
-        }
-        catch
-        {
-            HasMoreTransactions = false;
-        }
-        finally
-        {
-            IsLoadingMore = false;
         }
     }
 
     partial void OnSelectedTypeChanged(string value) => _ = LoadTransactionsAsync(resetPage: true);
     partial void OnSelectedCategoryChanged(string value) => _ = LoadTransactionsAsync(resetPage: true);
-    partial void OnSearchTextChanged(string value) => _ = LoadTransactionsAsync(resetPage: true);
+    partial void OnSearchTextChanged(string value) => _ = QueryAsync(append: false, debounce: !string.IsNullOrEmpty(value));
     partial void OnStartDateChanged(DateTimeOffset? value) => _ = LoadTransactionsAsync(resetPage: true);
     partial void OnEndDateChanged(DateTimeOffset? value) => _ = LoadTransactionsAsync(resetPage: true);
 

@@ -7,7 +7,8 @@ namespace TheRichScript_WinUI.Controls;
 // Keep four metrics in a row, then wrap in pairs before the amounts become too small.
 public sealed class MetricPanel : Panel
 {
-    private const double Gap = 10;
+    private const double Gap = 12;
+    private int _measuredColumns = 1;
 
     private int Columns(double width) => Children.Count == 3
         ? (width >= 455 ? 3 : 1)
@@ -17,7 +18,7 @@ public sealed class MetricPanel : Panel
     {
         if (Children.Count == 0) return new Size(0, 0);
 
-        int columns = Columns(availableSize.Width);
+        int columns = _measuredColumns = Columns(availableSize.Width);
         int rows = (Children.Count + columns - 1) / columns;
         double width = (availableSize.Width - (columns - 1) * Gap) / columns;
         double cellHeight = 0, cellWidth = 0;
@@ -36,7 +37,7 @@ public sealed class MetricPanel : Panel
     {
         if (Children.Count == 0) return finalSize;
 
-        int columns = Columns(finalSize.Width);
+        int columns = _measuredColumns;
         int rows = (Children.Count + columns - 1) / columns;
         double width = (finalSize.Width - (columns - 1) * Gap) / columns;
         double height = Math.Max(0, (finalSize.Height - (rows - 1) * Gap) / rows);

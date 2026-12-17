@@ -1,0 +1,525 @@
+using System.Diagnostics;
+using TheRichScript_WinUI.Dialogs;
+using System.Net.Http;
+using System.Text.Json;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Media;
+using Windows.UI.ViewManagement;
+
+namespace TheRichScript_WinUI {
+
+internal sealed class BenchmarkApi : HttpMessageHandler
+{
+    public static int Requests, Writes;
+    public static int FxRequests, Preloads;
+    public static bool Foreign => Environment.GetEnvironmentVariable("BENCH_FX") == "1";
+    public static bool Preview => Environment.GetEnvironmentVariable("RICHSCRIPT_PREVIEW") == "1";
+    private static readonly string[] Categories = ["Housing","Groceries","Travel","Dining","Shopping","Transport","Utilities","Health","Learning","Leisure","Gifts","Other"];
+    private static readonly int[] Expenses = [12000, 5700, 3850, 3380, 3100, 2270, 1780, 1250, 840, 650, 550, 230];
+
+    private static object Analytics(Uri uri)
+    {
+        var today = DateTime.Today;
+        var month = new DateTime(today.Year, today.Month, 1);
+        var query = System.Web.HttpUtility.ParseQueryString(uri.Query)["month"];
+        if (DateTime.TryParseExact(query, "yyyy-MM", null, System.Globalization.DateTimeStyles.None, out var chosen)) month = chosen;
+        var daily = Rows(DateTime.DaysInMonth(month.Year,month.Month))
+            .Select(i=>new Dictionary<string,object>{{"label",i.ToString()},{"expense",0}}).ToArray();
+        var factor = month > today ? 0 : month.Month == today.Month ? 1 : 0.8;
+        for (int i=0; i<Categories.Length; i++)
+        {
+            var row = daily[(i*5+1)%Math.Min(daily.Length,month.Month==today.Month?today.Day:daily.Length)];
+            row[Categories[i]]=Expenses[i]*factor;
+            row["expense"]=Convert.ToDouble(row["expense"])+Expenses[i]*factor;
+        }
+        return new {currency="INR",monthIncome=82400*factor,monthExpense=Expenses.Sum()*factor,totalPortfolioValue=842650,
+            monthlyTrends=Trends(82400, Expenses.Sum()),
+            expensesByCategory=Categories.Select((name,i)=>(name,i)).ToDictionary(c=>c.name,c=>new{monthly=Expenses[c.i]*factor}),
+            monthDailySpending=daily};
+    }
+
+    private static object Trends(int lastIncome, int lastExpense)
+    {
+        int[] incomes=[49600,65200,58900,74300,68200,lastIncome];
+        int[] expenses=[38500,32750,43800,36200,45800,lastExpense];
+        return Rows(6).Select(i=>new {label=DateTime.Today.AddMonths(i-6).ToString("MMM"),income=incomes[i-1],expense=expenses[i-1]});
+    }
+    static IEnumerable<int> Rows(int n) => Enumerable.Range(1,n);
+    protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+    {
+        Interlocked.Increment(ref Requests);
+        var uri = request.RequestUri!;
+        if(request.Method != HttpMethod.Get) Interlocked.Increment(ref Writes);
+        if(Preview && request.Method!=HttpMethod.Get) return new HttpResponseMessage(System.Net.HttpStatusCode.MethodNotAllowed)
+            { Content=new StringContent("""{"success":false,"error":"This sample preview is read-only."}""") };
+        await Task.Delay(35,ct).ConfigureAwait(false);
+        var currency = Foreign ? "USD" : "INR";
+        object data = uri.AbsolutePath.Split('/').Last() switch
+        {
+            "me" when Preview => new {firstName="Aarav",lastName="Mehta",currency="INR",country="IN",email="preview@example.invalid"},
+            "analytics" when Preview => Analytics(uri),
+            "categories" when Preview => Categories.Select((name,i)=>new{id=$"{i}",name,monthlyLimit=Expenses[i]*1.2}),
+            "transactions" when Preview => Categories.Take(uri.Query.Contains("limit=6")?6:12).Select((name,i)=>new{id=$"{i}",description=new[]{"Apartment rent","Fresh Market","Weekend trip","Blue Door Café","Home supplies","Metro pass","Electricity","Pharmacy","Books","Cinema","Birthday gift","Miscellaneous"}[i],category=name,assetId="1",type="EXPENSE",amount=Expenses[i],currency="INR",date=DateTime.Today.AddDays(-i)}),
+            "me" => new {firstName="Test",lastName="Profile",currency="INR",country="IN",email="test@example.invalid"},
+            "reference-data" => new { countries=new[]{new{code="IN",name="India",defaultCurrencyCode="INR"}}, currencies=new[]{new{code="INR",label="Rupee",symbol="₹",decimals=2}} },
+            "assets" => Rows(6).Select(i=>new{id=$"{i}",name=$"Account {i}",type="BANK",value=i*2500,currency="INR"}),
+            "types" => new[]{"BANK","CASH"},
+            "categories" => Rows(12).Select(i=>new{id=$"{i}",name=$"Type {i}",monthlyLimit=3000}),
+            "analytics" => new {currency="INR",monthIncome=50000,monthExpense=15600,totalPortfolioValue=52500,monthlyTrends=Trends(50000,15600),
+                expensesByCategory=Rows(12).ToDictionary(i=>$"Type {i}",i=>new{monthly=i*200}),
+                monthDailySpending=Rows(30).Select(i=>new{label=$"{i}", expense=(i*57)%1200})},
+            "transactions" => Rows(uri.Query.Contains("limit=6")?6:30).Select(i=>new{id=$"{i}",description=$"Purchase {i}",category=$"Type {i%12+1}",assetId="1",type="EXPENSE",amount=i*10,currency="INR",date=DateTime.Today.AddDays(-i)}),
+            "goals" => Rows(6).Select(i=>new{id=$"{i}",name=$"Goal {i}",targetAmount=10000,currentAmount=i*1000,currency}),
+            "debts" => Rows(6).Select(i=>new{id=$"{i}",personName=$"Contact {i}",type=i%2==0?"LENT":"BORROWED",amount=1000,currency}),
+            "plans" => Rows(6).Select(i=>new{id=$"{i}",name=$"Plan {i}",amount=1000,type=i%2==0?"MANUAL":"RECURRING",assetId="1",category="Food",targetAssetId=i==5?"2":null,frequency="MONTHLY",nextDueDate=DateTime.UtcNow.Date.AddDays(i-3)}),
+            "income-sources" => Rows(5).Select(i=>new{id=$"{i}",name=$"Source {i}",expectedAmount=5000,type="ACTIVE",frequency="MONTHLY",isActive=true}),
+            _ => Array.Empty<object>()
+        };
+        if(uri.Host!="127.0.0.1") Interlocked.Increment(ref FxRequests);
+        return new HttpResponseMessage(System.Net.HttpStatusCode.OK) { Content = new StringContent(
+            uri.Host=="127.0.0.1" ? JsonSerializer.Serialize(new {success=true,data,meta=new{total=30,hasMore=false}}) : """{"rates":{"INR":85}}""") };
+    }
+}
+
+}
+
+namespace TheRichScript_WinUI.Views
+{
+public sealed partial class ShellPage
+{
+    private void ResizeClient(int width, int height)
+    {
+        var scale = XamlRoot.RasterizationScale;
+        App.MainWindowInstance.AppWindow.ResizeClient(new Windows.Graphics.SizeInt32(
+            (int)Math.Round(width * scale), (int)Math.Round(height * scale)));
+    }
+
+    private async Task CheckResponsiveAsync()
+    {
+        var log = Path.Combine(AppContext.BaseDirectory,"layout.log");
+        File.WriteAllText(log, $"Scale {XamlRoot.RasterizationScale}\n");
+        void Record(string message) => File.AppendAllText(log, message + "\n");
+        DashboardPage? dashboardPage = null;
+        int issues = 0;
+        void Fail(string message) { issues++; Record("ISSUE " + message); }
+        void Inspect(FrameworkElement root, string route, double limit)
+        {
+            foreach (var child in Descendants(root).OfType<FrameworkElement>())
+            {
+                if (child is not (Button or TextBox or ComboBox or CalendarDatePicker or PasswordBox or TextBlock or ToggleSwitch)
+                    || child.ActualWidth < 1 || child.ActualHeight < 1) continue;
+                DependencyObject? parent = child;
+                while (parent != null && parent != root)
+                {
+                    if (parent is UIElement {Visibility:Visibility.Collapsed} ||
+                        parent is ScrollViewer {HorizontalScrollMode:ScrollMode.Enabled} || parent is Viewbox) break;
+                    parent = VisualTreeHelper.GetParent(parent);
+                }
+                if (parent != root) continue;
+                double x = child.TransformToVisual(root).TransformPoint(default).X;
+                // Recycled ItemsRepeater visuals are parked outside the viewport.
+                if (x < -9000)
+                {
+                    DependencyObject? ancestor = child;
+                    while (ancestor != null && ancestor != root && ancestor is not ItemsRepeater)
+                        ancestor = VisualTreeHelper.GetParent(ancestor);
+                    if (ancestor is ItemsRepeater) continue;
+                }
+                if (x < -1 || x + child.ActualWidth > limit + 1)
+                    Fail($"{route} {child.GetType().Name} {child.Name} {(child as TextBlock)?.Text} x={x:F1} w={child.ActualWidth:F1} limit={limit}");
+            }
+        }
+
+        await Task.Delay(850);
+        foreach (var width in new[]{320,370,430,540,600,760,899,900,1240,1600,360,1100})
+        {
+            ResizeClient(width, width == 360 ? 400 : 720);
+            await Task.Delay(360);
+            Record($"Window {ActualWidth}x{ActualHeight} frame {ContentFrame.ActualWidth} {NavView.DisplayMode}");
+            foreach (var route in Routes.Keys)
+            {
+                Navigate(route);
+                await Task.Delay(230);
+                var page = (Page)ContentFrame.Content;
+                if (page is DashboardPage dashboard) dashboardPage = dashboard;
+                if (page.GetType() != Routes[route] || ContentFrame.ActualHeight < 80 || PageTitle.IsTextTrimmed ||
+                    page.ActualWidth > ContentFrame.ActualWidth+1 || page.ActualWidth < 100)
+                    Fail($"{route} {page.GetType().Name} {page.ActualWidth}x{page.ActualHeight} title={PageTitle.ActualWidth}");
+                if (_currentSection == "Transactions" && (PageSurface.ActualWidth < 430
+                    ? CompactTransactions.Visibility != Visibility.Visible || CompactTransactions.SelectedIndex < 0 ||
+                      TransactionTabs.Items[CompactTransactions.SelectedIndex].Tag as string != route
+                    : TransactionTabs.Visibility != Visibility.Visible || TransactionTabs.SelectedItem?.Tag as string != route))
+                    Fail($"{route} selection");
+                Inspect(page, route, ContentFrame.ActualWidth);
+                Inspect(WorkspaceHeading, route + " heading", WorkspaceHeading.ActualWidth);
+                double inset = PageSurface.ActualWidth < 600 ? 16 : 24;
+                if (page.Content is ScrollViewer body && (body.Padding.Left != inset || body.Padding.Right != inset ||
+                    body.Padding.Bottom < 16 || WorkspaceHeading.Margin.Left != inset)) Fail($"{route} inconsistent padding");
+                foreach (var row in Descendants(WorkspaceHeading).Concat(Descendants(page)).OfType<Controls.WrapRow>())
+                {
+                    if (row.ActualWidth <= 0 || row.ActualHeight <= 0) continue;
+                    double lastRight = -100, lastTop = -100;
+                    foreach (var child in row.Children.OfType<FrameworkElement>().Where(c => c.Visibility == Visibility.Visible && c.ActualWidth > 0))
+                    {
+                        var p = child.TransformToVisual(row).TransformPoint(default);
+                        if (p.Y + child.ActualHeight > row.ActualHeight + 1 || p.X + child.ActualWidth > row.ActualWidth + 1)
+                            Fail($"{route} wrap overflow {child.GetType().Name} at {p.X},{p.Y} size {child.ActualWidth}x{child.ActualHeight} row {row.ActualWidth}x{row.ActualHeight}");
+                        if (Math.Abs(lastTop-p.Y)<1 && p.X - lastRight < row.Spacing-1) Fail($"{route} action gap {p.X-lastRight}");
+                        lastRight = p.X + child.ActualWidth;
+                        lastTop = p.Y;
+                    }
+                }
+            }
+            if (width == 370)
+            {
+                Navigate("Transactions");
+                await Task.Delay(250);
+                CompactTransactions.SelectedIndex = 1;
+                await Task.Delay(250);
+                if (ContentFrame.Content is not BudgetsPlansPage) Fail("Compact selector navigation");
+                ResizeClient(700,720);
+                await Task.Delay(300);
+                if (TransactionTabs.Visibility != Visibility.Visible || TransactionTabs.SelectedItem?.Tag as string != "BudgetsPlans")
+                    Fail("Tab selection after expanding");
+                ResizeClient(width,720);
+                await Task.Delay(300);
+                if (CompactTransactions.Visibility != Visibility.Visible || CompactTransactions.SelectedIndex != 1)
+                    Fail("Tab selection after shrinking");
+                Record("Tab resize checked");
+            }
+            if (width is 320 or 1100)
+            {
+                var cache = App.GetService<Services.IDataCacheService>();
+                var assets = cache.CachedAssets!;
+                var settings = (SettingsPage)ContentFrame.Content;
+                async Task CheckPane<T>(T form) where T : UserControl, IEntryForm
+                {
+                    var closed = form.ShowInPaneAsync();
+                    await Task.Delay(300);
+                    CheckEditor(form.Title);
+                    CloseEntry();
+                    await closed.WaitAsync(TimeSpan.FromSeconds(2));
+                }
+                void CheckEditor(string name)
+                {
+                    if (EntryHost.Content is not EntryPage pane || pane.ActualWidth > ActualWidth+1 ||
+                        pane.FindName("Save") is not Button {ActualHeight:>0} ||
+                        pane.FindName("Cancel") is not Button {ActualHeight:>0}) Fail("editor " + name);
+                    else Inspect(pane,name,pane.ActualWidth);
+                }
+                var goal = cache.CachedGoals!.First();
+                var debt = cache.CachedDebts!.First();
+                await CheckPane(new QuickAddForm(dashboardPage!.ViewModel));
+                await CheckPane(new PasswordForm(settings.ViewModel));
+                await CheckPane(new ProfileForm(settings.ViewModel));
+                await CheckPane(new PasswordConfirmationDialog("Confirm","Sample only"));
+                await CheckPane(new AvatarPreviewDialog(new Models.User {FirstName="Sample"}));
+                await CheckPane(new CropAvatarDialog(""));
+                await CheckPane(new AddAssetDialog(["BANK"]));
+                await CheckPane(new AddAssetDialog(["BANK"],assets.First()));
+                await CheckPane(new AddDebtDialog(assets));
+                await CheckPane(new SettleDebtDialog(debt,assets));
+                await CheckPane(new AddGoalDialog(assets));
+                await CheckPane(new FundGoalDialog(goal,assets));
+                await CheckPane(new DeleteGoalDialog(goal,assets));
+                await CheckPane(new AddCategoryDialog());
+                await CheckPane(new AddIncomeSourceDialog(assets));
+                await CheckPane(new AddPlanDialog(assets,["Food"],"MANUAL"));
+                await CheckPane(new AddRecurringPlanDialog(assets,["Food"]));
+                await CheckPane(new AddSubscriptionDialog(assets,["Food"]));
+                foreach(var transfer in new[]{false,true})
+                {
+                    OpenEntry(transfer);
+                    await Task.Delay(350);
+                    CheckEditor(transfer ? "Transfer" : "Transaction");
+                    CloseEntry();
+                    var timer = Stopwatch.StartNew();
+                    while (Editing && timer.ElapsedMilliseconds < 2500) await Task.Delay(25);
+                    if (Editing) throw new TimeoutException("The editor did not finish closing.");
+                    Record($"{(transfer ? "Transfer" : "Transaction")} closed in {timer.ElapsedMilliseconds} ms");
+                }
+                Record("Editors checked");
+            }
+        }
+        Record($"Done, {issues} issues, {BenchmarkApi.Writes} writes");
+    }
+
+    private async void RunBenchmark()
+    {
+        if(BenchmarkApi.Preview)
+        {
+            App.MainWindowInstance.Title="RichScript · Workspace preview";
+            if(int.TryParse(Environment.GetEnvironmentVariable("RICHSCRIPT_WIDTH"),out var width)) ResizeClient(width,720);
+            else if(App.MainWindowInstance.AppWindow.Presenter is Microsoft.UI.Windowing.OverlappedPresenter presenter) presenter.Maximize();
+            return;
+        }
+        var output=Path.Combine(AppContext.BaseDirectory,"timings.json");
+        try
+        {
+            if(Environment.GetEnvironmentVariable("RICHSCRIPT_LAYOUT")=="1")
+            {
+                await CheckResponsiveAsync();
+                App.MainWindowInstance.Close();
+                return;
+            }
+            App.MainWindowInstance.AppWindow.Resize(new Windows.Graphics.SizeInt32(2304,1512));
+            await Task.Delay(1400);
+            var process=Process.GetCurrentProcess();
+            var samples=new List<object>();
+            var ticks=new List<double>(256);
+            var durations=new List<double>(256);
+            var clock=Stopwatch.StartNew();
+            double loaded=-1;
+            void Record(object? sender, RenderedEventArgs e)
+            {
+                ticks.Add(clock.Elapsed.TotalMilliseconds);
+                durations.Add(e.FrameDuration.TotalMilliseconds);
+            }
+            void OnLoaded(object sender,RoutedEventArgs e)
+            {
+                ((FrameworkElement)sender).Loaded-=OnLoaded;
+                loaded=clock.Elapsed.TotalMilliseconds;
+            }
+            ContentFrame.Navigated+=(_,e)=>((FrameworkElement)e.Content).Loaded+=OnLoaded;
+            CompositionTarget.Rendering+=(_,_)=>{};
+            CompositionTarget.Rendered+=Record;
+            await Task.Delay(900);
+            var calibration=ticks.ToArray();
+            var menu=NavView.MenuItems.Concat(NavView.FooterMenuItems).OfType<NavigationViewItem>()
+                .ToDictionary(item => (string)item.Tag);
+            if(menu.Count!=8) throw new Exception("Expected eight sidebar destinations");
+            string[] pass=["Transactions","BudgetsPlans","IncomeSources","Templates","Assets","Analytics","Budgets","Categories","Goals","Debts","Settings","Dashboard"];
+            string[] route=BenchmarkApi.Foreign ? ["Goals","Debts","Settings","Dashboard"] :
+                [..pass,..pass,"Analytics","Transactions","Dashboard","Analytics","Transactions","Dashboard",
+                 "Analytics","Transactions","Dashboard","Settings","Budgets","Settings","Budgets","Settings","Budgets"];
+            if (PageTitle.Text != "Overview") throw new Exception("Dashboard heading missing at launch");
+            var anchor = PageTitle.TransformToVisual(this).TransformPoint(default);
+            void CheckHeading(string tag)
+            {
+                var location = PageTitle.TransformToVisual(this).TransformPoint(default);
+                if (Math.Abs(anchor.X-location.X)>0.5 || Math.Abs(anchor.Y-location.Y)>0.5 ||
+                    string.IsNullOrWhiteSpace(PageTitle.Text) || PageTitle.Text != WorkspaceHeader.GetTitle((Page)ContentFrame.Content) ||
+                    (tag != "Settings" && HeaderActions.Content is not FrameworkElement { IsLoaded: true }))
+                    throw new Exception($"Heading or actions failed on {tag}: {PageTitle.Text} {location} vs {anchor}");
+            }
+            void CheckTabs(SelectorBar bar, Windows.Foundation.Point before)
+            {
+                var after = bar.TransformToVisual(this).TransformPoint(default);
+                if (Math.Abs(before.X-after.X) > 0.5 || Math.Abs(before.Y-after.Y) > 0.5 ||
+                    bar.Visibility != Visibility.Visible || _tabFade?.Target != nameof(Opacity) ||
+                    PageSurface.Translation.Y != 0 || HeaderActions.Translation.Y != 0 ||
+                    ContentFrame.Translation.Y != 0 || PageSurface.Opacity != 1)
+                    throw new Exception($"Tab strip moved: {before} -> {after}");
+            }
+            foreach(var tag in route)
+            {
+                var tabs=tag=="Categories" ? BudgetTabs : TransactionTabs;
+                var switchingTab = !menu.ContainsKey(tag);
+                var tabAnchor = switchingTab ? tabs.TransformToVisual(this).TransformPoint(default) : default;
+                int calls=BenchmarkApi.Requests;
+                long alloc=GC.GetTotalAllocatedBytes();
+                var cpu=process.TotalProcessorTime;
+                ticks.Clear();
+                durations.Clear();
+                loaded=-1;
+                clock.Restart();
+                if(menu.TryGetValue(tag, out var item)) NavView.SelectedItem=item;
+                else tabs.SelectedItem=tabs.Items.Single(tab => (string)tab.Tag==tag);
+                var dispatch=clock.Elapsed.TotalMilliseconds;
+                await Task.Delay(90);
+                CheckHeading(tag);
+                if (switchingTab) CheckTabs(tabs, tabAnchor);
+                await Task.Delay(430);
+                CheckHeading(tag);
+                if (switchingTab) CheckTabs(tabs, tabAnchor);
+                var frames=ticks.ToArray();
+                var renderMs=durations.ToArray();
+                process.Refresh();
+                var expectedParent = tag switch
+                {
+                    "Categories" => "Budgets",
+                    "BudgetsPlans" or "IncomeSources" or "Templates" => "Transactions",
+                    _ => tag
+                };
+                if (!ReferenceEquals(NavView.SelectedItem,menu[expectedParent]) || ContentFrame.Content.GetType().Name!=tag+"Page")
+                    throw new Exception("Incorrect destination or parent for "+tag+" actual "+ContentFrame.Content.GetType().Name);
+                samples.Add(new {page=tag,dispatch,loaded,frames,renderMs,
+                    allocated=GC.GetTotalAllocatedBytes()-alloc, ws=process.WorkingSet64,priv=process.PrivateMemorySize64,
+                    cpuMs=(process.TotalProcessorTime-cpu).TotalMilliseconds,requests=BenchmarkApi.Requests-calls,
+                    preloads=BenchmarkApi.Preloads,fx=BenchmarkApi.FxRequests, actual=ContentFrame.Content.GetType().Name});
+                await Task.Delay(110);
+            }
+            CompositionTarget.Rendered-=Record;
+            var progress=Path.Combine(AppContext.BaseDirectory,"validation.log");
+            File.WriteAllText(progress,"Finished navigation");
+            var cache=App.GetService<Services.IDataCacheService>();
+            int initialRows=0, lastRows=0;
+            if (!BenchmarkApi.Foreign)
+            {
+                NavView.SelectedItem=menu["Budgets"];
+                await Task.Delay(600);
+                var budgets=((BudgetsPage)ContentFrame.Content).ViewModel;
+                if(!budgets.HasBudgetData || budgets.MonthlyBudgets.Count!=12 || budgets.RemainingBudget!=20400)
+                    throw new Exception("Monthly budgets missing or remaining amount incorrect");
+                var budgetAnchor = BudgetTabs.TransformToVisual(this).TransformPoint(default);
+                BudgetTabs.SelectedItem=BudgetTabs.Items[1];
+                await Task.Delay(500);
+                if (ContentFrame.Content is not CategoriesPage || !App.GetService<Services.INavigationService>().GoBack())
+                    throw new Exception("Budget categories missing");
+                await Task.Delay(500);
+                if (ContentFrame.Content is not BudgetsPage || BudgetTabs.SelectedItem != BudgetTabs.Items[0])
+                    throw new Exception("Back to budget overview failed");
+                CheckTabs(BudgetTabs, budgetAnchor);
+                var now = new DateTime(2026,2,28,0,0,0, DateTimeKind.Utc);
+                var preview = Services.ScheduleReview.Describe(
+                    [new Models.PlannedExpense {Name="Rent",Amount=20,Frequency="MONTHLY",NextDueDate=now.AddDays(-28)},
+                     new Models.PlannedExpense {Name="Later",Frequency="WEEKLY",NextDueDate=now.AddDays(2)},
+                     new Models.PlannedExpense {Name="Manual",Type="MANUAL",NextDueDate=now}],
+                    [new Models.Goal {Name="Reserve",SourceAssetId="1",RecurringAmount=10,TargetAmount=25,
+                        RecurringFrequency="DAILY",LastFundedAt=now.AddDays(-5)}],[],now);
+                if(preview.Count!=2 || !preview[0].Contains("Reserve  (3)") || !preview[1].Contains("Rent  (2)"))
+                    throw new Exception("Incorrect due schedule preview");
+                NavView.SelectedItem=menu["Transactions"];
+                await Task.Delay(70);
+                var historyAnchor = TransactionTabs.TransformToVisual(this).TransformPoint(default);
+                foreach (var index in new[] { 3, 2, 1, 0 })
+                {
+                    TransactionTabs.SelectedItem = TransactionTabs.Items[index];
+                    await Task.Delay(55);
+                    CheckTabs(TransactionTabs, historyAnchor);
+                }
+                File.AppendAllText(progress," · Stable tabs, Back and rapid switches");
+                await Task.Delay(950);
+                var transactions=(TransactionsPage)ContentFrame.Content;
+                var scroll=(ScrollViewer)transactions.FindName("MainScrollViewer");
+                var rows=Descendants(scroll).OfType<ItemsRepeater>().First(r=>r.ItemsSource==transactions.ViewModel.FilteredTransactions);
+                initialRows=Enumerable.Range(0,30).Count(i=>rows.TryGetElement(i)!=null);
+                if (transactions.ViewModel.FilteredTransactions.Count!=30 || rows.TryGetElement(0)==null)
+                    throw new Exception("First transaction missing");
+                for(int i=0;i<3;i++)
+                {
+                    scroll.ChangeView(null,scroll.ScrollableHeight,null,true);
+                    await Task.Delay(300);
+                }
+                lastRows=Enumerable.Range(0,30).Count(i=>rows.TryGetElement(i)!=null);
+                if(rows.TryGetElement(29)==null || !Descendants(rows).OfType<TextBlock>().Any(t=>t.Text=="Purchase 30"))
+                    throw new Exception("Last transaction missing");
+                NavView.SelectedItem=menu["Analytics"];
+                await Task.Delay(750);
+                var analytics=(AnalyticsPage)ContentFrame.Content;
+                if(((Expander)analytics.FindName("Breakdown")).IsExpanded || analytics.ViewModel.PreviousMonth==null)
+                    throw new Exception("Breakdown default or month comparison missing");
+                var chart=(Microsoft.UI.Xaml.Controls.Charts.Chart)analytics.FindName("DailyChart");
+                if(chart.Series.Count!=1) throw new Exception("Daily series missing");
+                var bar=(Microsoft.UI.Xaml.Controls.Charts.Chart)analytics.FindName("CategoryChart");
+                if(bar.Series.Single() is not Microsoft.UI.Xaml.Controls.Charts.BarSeries ranking ||
+                   ranking.Orientation!=Microsoft.UI.Xaml.Controls.Charts.BarOrientation.Horizontal)
+                    throw new Exception("Horizontal category chart missing");
+                var mode=(ComboBox)analytics.FindName("SpendingMode");
+                File.AppendAllText(progress," · Cumulative");
+                mode.SelectedIndex=1;
+                await Task.Delay(400);
+                if(chart.Series.Single() is not Microsoft.UI.Xaml.Controls.Charts.AreaSeries)
+                    throw new Exception("Cumulative chart missing");
+                mode.SelectedIndex=0;
+                File.AppendAllText(progress," · Daily");
+                await Task.Delay(300);
+                analytics.ViewModel.SelectAllCategoryFilters();
+                if(chart.Series.Count!=13) throw new Exception("All series missing");
+                analytics.ViewModel.ResetCategoryFilters();
+                if(chart.Series.Count!=1) throw new Exception("Series reset failed");
+                NavView.SelectedItem=menu["Settings"];
+                File.AppendAllText(progress," · Settings");
+                await Task.Delay(600);
+                var settings=(SettingsPage)ContentFrame.Content;
+                var assets = cache.CachedAssets!;
+                var goal = cache.CachedGoals!.First();
+                var debt = cache.CachedDebts!.First();
+                var startWrites = BenchmarkApi.Writes;
+                var width = ContentFrame.ActualWidth;
+                async Task CheckPane<T>(T form) where T : UserControl, IEntryForm
+                {
+                    File.AppendAllText(progress, " · " + form.Title);
+                    var closed = form.ShowInPaneAsync();
+                    await Task.Delay(360);
+                    if (!Editor.IsPaneOpen || EntryHost.Content is not EntryPage page ||
+                        !form.IsLoaded || width != ContentFrame.ActualWidth || form.ActualWidth < 300 ||
+                        page.FindName("FormSurface") is not Grid {Background: AcrylicBrush, Shadow: ThemeShadow} surface ||
+                        surface.CornerRadius.TopLeft <= 0 || surface.CornerRadius.BottomLeft <= 0 ||
+                        page.FindName("FormFooter") is not Grid {ActualHeight: > 0} footer ||
+                        footer.ActualWidth < surface.ActualWidth - 2)
+                        throw new Exception("Incorrect overlay for " + form.Title);
+                    if (form is AddCategoryDialog category && await category.SubmitAsync())
+                        throw new Exception("Empty category accepted");
+                    var password = form.FindName("CurrentPasswordBox") as PasswordBox;
+                    if(password != null) password.Password="synthetic";
+                    CloseEntry();
+                    if (await closed.WaitAsync(TimeSpan.FromSeconds(2))) throw new Exception("Cancel accepted a form");
+                    await Task.Delay(50);
+                    if (password != null && password.Password.Length != 0) throw new Exception("Password remained in memory");
+                    if(Editing || width != ContentFrame.ActualWidth) throw new Exception("Pane did not close");
+                }
+                await CheckPane(new PasswordForm(settings.ViewModel));
+                await CheckPane(new ProfileForm(settings.ViewModel));
+                await CheckPane(new PasswordConfirmationDialog("Confirm","Sample only"));
+                await CheckPane(new AvatarPreviewDialog(new Models.User {FirstName="Sample"}));
+                await CheckPane(new CropAvatarDialog(""));
+                await CheckPane(new AddAssetDialog(["BANK"]));
+                await CheckPane(new AddAssetDialog(["BANK"],assets.First()));
+                await CheckPane(new AddDebtDialog(assets));
+                await CheckPane(new SettleDebtDialog(debt,assets));
+                await CheckPane(new AddGoalDialog(assets));
+                await CheckPane(new FundGoalDialog(goal,assets));
+                await CheckPane(new DeleteGoalDialog(goal,assets));
+                await CheckPane(new AddCategoryDialog());
+                await CheckPane(new AddIncomeSourceDialog(assets));
+                await CheckPane(new AddPlanDialog(assets,["Food"],"MANUAL"));
+                await CheckPane(new AddRecurringPlanDialog(assets,["Food"]));
+                await CheckPane(new AddSubscriptionDialog(assets,["Food"]));
+                if(BenchmarkApi.Writes != startWrites) throw new Exception("Unexpected write on cancel");
+                if(!App.GetService<Services.INavigationService>().GoBack()) throw new Exception("Back failed");
+                await Task.Delay(600);
+                if(ContentFrame.Content is not AnalyticsPage)
+                    throw new Exception("Settings unload or back navigation failed");
+                NavView.SelectedItem=menu["Dashboard"];
+                await Task.Delay(750);
+                var dashboard=(DashboardPage)ContentFrame.Content;
+                if(dashboard.ViewModel.RecentTransactions.Count!=5 || dashboard.ViewModel.TopExpenseCategories.Count!=5 ||
+                    dashboard.ViewModel.PinnedGoals.Count!=0 || dashboard.ViewModel.QuickAddTemplates.Count!=3)
+                    throw new Exception("Unexpected dashboard contents");
+                await CheckPane(new QuickAddForm(dashboard.ViewModel));
+                if(BenchmarkApi.Writes != startWrites) throw new Exception("Quick add cancellation wrote data");
+                var trends=(Controls.MonthlyTrends)dashboard.FindName("Trends");
+                var cashFlow=(Microsoft.UI.Xaml.Controls.Charts.Chart)trends.FindName("FlowChart");
+                var savings=(Microsoft.UI.Xaml.Controls.Charts.Chart)trends.FindName("NetChart");
+                if(cashFlow.Series.Count!=2 || savings.Series.Single() is not Microsoft.UI.Xaml.Controls.Charts.AreaSeries)
+                    throw new Exception("Dashboard trends missing");
+                var range=(ComboBox)trends.FindName("Range");
+                File.AppendAllText(progress," · Trend period");
+                range.SelectedIndex=0;
+                await Task.Delay(450);
+                if(cashFlow.Data[0].ItemsSource is not System.Collections.IEnumerable labels || labels.Cast<object>().Count()!=3)
+                    throw new Exception("Trend range did not change");
+            }
+            File.WriteAllText(output,JsonSerializer.Serialize(new{animations=new UISettings().AnimationsEnabled,
+                initialRows,lastRows,
+                width=ActualWidth,height=ActualHeight,calibration,samples,assets=cache.CachedAssets?.Count,
+                categories=cache.CachedCategories?.Count,goals=cache.CachedGoals?.Count,debts=cache.CachedDebts?.Count,
+                plans=cache.CachedPlans?.Count,sources=cache.CachedIncomeSources?.Count,days=cache.CachedAnalytics?.MonthDailySpending.Count}));
+        }
+        catch(Exception ex){ File.WriteAllText(output,ex.ToString()); }
+        App.MainWindowInstance.Close();
+    }
+
+    private static IEnumerable<DependencyObject> Descendants(DependencyObject parent)
+    {
+        for(int i=0;i<VisualTreeHelper.GetChildrenCount(parent);i++)
+        {
+            var child=VisualTreeHelper.GetChild(parent,i);
+            yield return child;
+            foreach(var next in Descendants(child)) yield return next;
+        }
+    }
+}
+}

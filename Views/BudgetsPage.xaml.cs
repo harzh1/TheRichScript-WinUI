@@ -13,6 +13,7 @@ public sealed partial class BudgetsPage : Page
     public BudgetsPage()
     {
         NavigationCacheMode = NavigationCacheMode.Enabled;
+        DataContext = ViewModel;
         InitializeComponent();
         Loaded += OnLoaded;
         Unloaded += (_, _) => ViewModel.Detach();

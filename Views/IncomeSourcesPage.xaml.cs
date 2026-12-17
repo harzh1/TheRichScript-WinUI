@@ -45,13 +45,9 @@ public sealed partial class IncomeSourcesPage : Page
                 assets = dataCache?.CachedAssets ?? (await assetService.GetAssetsAsync()).Data ?? new();
             }
 
-            var dialog = new AddIncomeSourceDialog(assets)
-            {
-                XamlRoot = this.XamlRoot ?? (App.MainWindowInstance?.Content as FrameworkElement)?.XamlRoot
-            };
+            var dialog = new AddIncomeSourceDialog(assets);
 
-            var result = await dialog.ShowAsync();
-            if (result == ContentDialogResult.Primary && dialog.CreateResult != null)
+            if (IsLoaded && await dialog.ShowInPaneAsync() && dialog.CreateResult != null)
             {
                 using (busy?.BeginBusy("Adding income source..."))
                 {
@@ -108,13 +104,9 @@ public sealed partial class IncomeSourcesPage : Page
                     assets = dataCache?.CachedAssets ?? (await assetService.GetAssetsAsync()).Data ?? new();
                 }
 
-                var dialog = new AddIncomeSourceDialog(assets, source)
-                {
-                    XamlRoot = this.XamlRoot ?? (App.MainWindowInstance?.Content as FrameworkElement)?.XamlRoot
-                };
+                var dialog = new AddIncomeSourceDialog(assets, source);
 
-                var result = await dialog.ShowAsync();
-                if (result == ContentDialogResult.Primary && dialog.UpdateResult != null)
+                if (IsLoaded && await dialog.ShowInPaneAsync() && dialog.UpdateResult != null)
                 {
                     using (busy?.BeginBusy("Updating income source..."))
                     {

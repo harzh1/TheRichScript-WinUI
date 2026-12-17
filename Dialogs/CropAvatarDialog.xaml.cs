@@ -11,8 +11,11 @@ using Windows.Storage;
 
 namespace TheRichScript_WinUI.Dialogs;
 
-public sealed partial class CropAvatarDialog : ContentDialog
+public sealed partial class CropAvatarDialog : UserControl, IEntryForm
 {
+    public string Title { get; } = "Adjust Profile Picture";
+    public string PrimaryButtonText { get; } = "Set Profile Photo";
+
     private readonly string _sourceFilePath;
     private bool _isDragging;
     private Point _startPointerPosition;
@@ -24,7 +27,6 @@ public sealed partial class CropAvatarDialog : ContentDialog
     public CropAvatarDialog(string sourceFilePath)
     {
         InitializeComponent();
-        RequestedTheme = (App.MainWindowInstance?.Content as FrameworkElement)?.RequestedTheme ?? ElementTheme.Default;
         _sourceFilePath = sourceFilePath;
 
         Loaded += CropAvatarDialog_Loaded;
@@ -141,10 +143,8 @@ public sealed partial class CropAvatarDialog : ContentDialog
         }
     }
 
-    private async void CropAvatarDialog_PrimaryButtonClick(ContentDialog sender, ContentDialogButtonClickEventArgs args)
+    public async ValueTask<bool> SubmitAsync()
     {
-        var deferral = args.GetDeferral();
-
         try
         {
             // Temporarily hide overlay stencil so only the photo viewport is rendered
@@ -177,15 +177,11 @@ public sealed partial class CropAvatarDialog : ContentDialog
             }
 
             CroppedFilePath = tempFile.Path;
-        }
-        catch (Exception)
-        {
-            OverlayStencil.Visibility = Visibility.Visible;
-            args.Cancel = true;
+            return true;
         }
         finally
         {
-            deferral.Complete();
+            OverlayStencil.Visibility = Visibility.Visible;
         }
     }
 }

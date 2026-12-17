@@ -52,6 +52,8 @@ public class StaggeredPanel : Panel
         }
     }
 
+    private int _measuredColumns = 1;
+
     protected override Size MeasureOverride(Size availableSize)
     {
         double availableWidth = availableSize.Width;
@@ -66,6 +68,7 @@ public class StaggeredPanel : Panel
             numColumns = Math.Min(numColumns, MaxColumns);
         }
 
+        _measuredColumns = numColumns;
         double columnWidth = (availableWidth - (numColumns - 1) * ColumnSpacing) / numColumns;
         double[] columnHeights = new double[numColumns];
 
@@ -106,12 +109,8 @@ public class StaggeredPanel : Panel
     protected override Size ArrangeOverride(Size finalSize)
     {
         double width = finalSize.Width;
-        int numColumns = Math.Max(1, (int)Math.Floor((width + ColumnSpacing) / (DesiredColumnWidth + ColumnSpacing)));
-        if (MaxColumns > 0)
-        {
-            numColumns = Math.Min(numColumns, MaxColumns);
-        }
-
+        // Keep the measured column count when DPI rounding changes the width by a fraction.
+        int numColumns = _measuredColumns;
         double columnWidth = (width - (numColumns - 1) * ColumnSpacing) / numColumns;
         double[] columnHeights = new double[numColumns];
 
@@ -137,15 +136,7 @@ public class StaggeredPanel : Panel
             columnHeights[shortestCol] += childHeight + RowSpacing;
         }
 
-        double totalHeight = 0;
-        for (int i = 0; i < numColumns; i++)
-        {
-            if (columnHeights[i] > totalHeight)
-            {
-                totalHeight = columnHeights[i];
-            }
-        }
-
-        return new Size(width, totalHeight);
+        // The trailing row gap belongs between cards, outside the last card.
+        return finalSize;
     }
 }

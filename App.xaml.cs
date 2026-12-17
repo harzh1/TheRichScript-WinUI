@@ -13,6 +13,8 @@ public partial class App : Application
     private static IServiceProvider? _serviceProvider;
     public static Window MainWindowInstance { get; private set; } = null!;
 
+    internal static Task<bool> CatalogReady { get; private set; } = Task.FromResult(false);
+
     public static T GetService<T>() where T : class
     {
         if (_serviceProvider == null)
@@ -123,9 +125,8 @@ public partial class App : Application
                 });
             };
 
-            var catalog = CountryCurrencyData.LoadAsync(GetService<IApiService>(), settingsService.Settings);
+            CatalogReady = CountryCurrencyData.LoadAsync(GetService<IApiService>(), settingsService.Settings);
             var autoLoggedIn = await authService.AutoLoginAsync();
-            await catalog;
             if (autoLoggedIn)
             {
                 navService.NavigateRoot(typeof(Views.ShellPage));
@@ -134,6 +135,8 @@ public partial class App : Application
             {
                 navService.NavigateRoot(typeof(Views.LoginPage));
             }
+            // The sign-in screen and shell don't need to wait for the regional catalog.
+            if (await CatalogReady) settingsService.RefreshCurrency();
         }
         catch (Exception ex)
         {

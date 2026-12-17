@@ -5,7 +5,7 @@
     xmlns:controls="using:TheRichScript_WinUI.Controls"
     xmlns:charts="using:Microsoft.UI.Xaml.Controls.Charts">
     <StackPanel Spacing="9">
-        <Grid>
+        <controls:WrapRow>
             <StackPanel Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
                 <TextBlock Text="Recent trends" Style="{StaticResource SectionHeaderTextStyle}" FontSize="16" VerticalAlignment="Center"/>
                 <TextBlock x:Name="Period" Style="{StaticResource StatLabelTextStyle}" VerticalAlignment="Center"/>
@@ -16,11 +16,11 @@
                 <x:String>3 months</x:String>
                 <x:String>6 months</x:String>
             </ComboBox>
-        </Grid>
+        </controls:WrapRow>
         <controls:StaggeredPanel DesiredColumnWidth="310" MaxColumns="2" ColumnSpacing="12" RowSpacing="12">
             <Border Style="{StaticResource FluentCardStyle}" Padding="15,12">
                 <StackPanel Spacing="5">
-                    <Grid>
+                    <controls:WrapRow>
                         <TextBlock Text="Cash flow" FontSize="15" FontWeight="SemiBold"/>
                         <StackPanel Orientation="Horizontal" Spacing="6" HorizontalAlignment="Right" VerticalAlignment="Center">
                             <Ellipse Width="8" Height="8" Fill="{StaticResource FlowIncomeBrush}"/>
@@ -28,7 +28,7 @@
                             <Ellipse Width="8" Height="8" Fill="{StaticResource FlowExpenseBrush}"/>
                             <TextBlock Text="Expenses" FontSize="11"/>
                         </StackPanel>
-                    </Grid>
+                    </controls:WrapRow>
                     <TextBlock x:Name="FlowCaption" Style="{StaticResource StatLabelTextStyle}" TextTrimming="CharacterEllipsis"/>
                     <Grid Height="146" Margin="0,5,0,0">
                         <TextBlock x:Name="FlowEmpty" Text="No activity in this period" VerticalAlignment="Center"
@@ -41,13 +41,13 @@
             </Border>
             <Border Style="{StaticResource FluentCardStyle}" Padding="15,12">
                 <StackPanel Spacing="5">
-                    <Grid>
+                    <controls:WrapRow>
                         <TextBlock x:Name="NetTitle" Text="Net savings" FontSize="15" FontWeight="SemiBold"/>
                         <StackPanel Orientation="Horizontal" Spacing="6" HorizontalAlignment="Right" VerticalAlignment="Center">
                             <Ellipse Width="8" Height="8" Fill="{StaticResource FlowSavingsBrush}"/>
                             <TextBlock x:Name="NetLegend" Text="Savings" FontSize="11"/>
                         </StackPanel>
-                    </Grid>
+                    </controls:WrapRow>
                     <TextBlock x:Name="NetCaption" Style="{StaticResource StatLabelTextStyle}" TextTrimming="CharacterEllipsis"/>
                     <Grid Height="146" Margin="0,5,0,0">
                         <TextBlock x:Name="NetEmpty" Text="No activity in this period" VerticalAlignment="Center"
@@ -61,7 +61,10 @@
         </controls:StaggeredPanel>
         <Expander x:Name="CashDetails" Header="Monthly cash flow details" Visibility="Collapsed"
                   HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Expanding="ExpandDetails">
-            <StackPanel x:Name="DetailRows" Spacing="8"/>
+            <ScrollViewer HorizontalScrollMode="Enabled" HorizontalScrollBarVisibility="Auto"
+                          VerticalScrollMode="Disabled" VerticalScrollBarVisibility="Disabled">
+                <StackPanel x:Name="DetailRows" MinWidth="490" Spacing="8" Margin="0,0,0,12"/>
+            </ScrollViewer>
         </Expander>
     </StackPanel>
 </UserControl>

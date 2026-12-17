@@ -10,8 +10,11 @@ using TheRichScript_WinUI.Services;
 
 namespace TheRichScript_WinUI.Dialogs;
 
-public sealed partial class AddRecurringPlanDialog : ContentDialog
+public sealed partial class AddRecurringPlanDialog : UserControl, IEntryForm
 {
+    public string Title { get; } = "New Recurring Plan";
+    public string PrimaryButtonText { get; } = "Save";
+
     private readonly List<string> _availableCategories;
     private const string CreateNewCategoryOption = "+ Create New Category...";
     private bool _isInitializing = true;
@@ -21,7 +24,6 @@ public sealed partial class AddRecurringPlanDialog : ContentDialog
     public AddRecurringPlanDialog(List<Asset> assets, List<string> categories, PlannedExpense? existingPlan = null)
     {
         InitializeComponent();
-        RequestedTheme = (App.MainWindowInstance?.Content as FrameworkElement)?.RequestedTheme ?? ElementTheme.Default;
         _availableCategories = categories ?? new List<string>();
 
         FromAssetComboBox.ItemsSource = assets;
@@ -112,8 +114,6 @@ public sealed partial class AddRecurringPlanDialog : ContentDialog
         UpdateCurrencyDisplay();
 
         NumericInputHelper.Attach(AmountNumberBox, allowDecimals: true, allowNegative: false);
-
-        PrimaryButtonClick += AddRecurringPlanDialog_PrimaryButtonClick;
     }
 
     private void ShowError(string message)
@@ -292,51 +292,46 @@ public sealed partial class AddRecurringPlanDialog : ContentDialog
         }
     }
 
-    private void AddRecurringPlanDialog_PrimaryButtonClick(ContentDialog sender, ContentDialogButtonClickEventArgs args)
+    public ValueTask<bool> SubmitAsync()
     {
         HideError();
 
         var name = NameBox.Text.Trim();
         if (string.IsNullOrWhiteSpace(name))
         {
-            args.Cancel = true;
             ShowError("Plan Name is required.");
             NameBox.Focus(FocusState.Programmatic);
-            return;
+            return new(false);
         }
 
         var amount = AmountNumberBox.Value;
         if (double.IsNaN(amount) || amount <= 0)
         {
-            args.Cancel = true;
             ShowError("Please enter a transfer amount greater than 0.");
             AmountNumberBox.Focus(FocusState.Programmatic);
-            return;
+            return new(false);
         }
 
         if (FromAssetComboBox.SelectedItem is not Asset fromAsset)
         {
-            args.Cancel = true;
             ShowError("Please select a Source Account (Transfer From).");
             FromAssetComboBox.Focus(FocusState.Programmatic);
-            return;
+            return new(false);
         }
 
         if (ToAssetComboBox.SelectedItem is not Asset toAsset)
         {
-            args.Cancel = true;
             ShowError("Please select a Destination Account (Transfer To).");
             ToAssetComboBox.Focus(FocusState.Programmatic);
-            return;
+            return new(false);
         }
 
         if (fromAsset.Id == toAsset.Id)
         {
             AssetValidationWarning.Visibility = Visibility.Visible;
-            args.Cancel = true;
             ShowError("Source and Destination accounts cannot be the same.");
             ToAssetComboBox.Focus(FocusState.Programmatic);
-            return;
+            return new(false);
         }
 
         string category = string.Empty;
@@ -347,10 +342,9 @@ public sealed partial class AddRecurringPlanDialog : ContentDialog
                 category = NewCategoryTextBox.Text.Trim();
                 if (string.IsNullOrWhiteSpace(category))
                 {
-                    args.Cancel = true;
                     ShowError("Please enter a category name.");
                     NewCategoryTextBox.Focus(FocusState.Programmatic);
-                    return;
+                    return new(false);
                 }
             }
             else
@@ -378,5 +372,6 @@ public sealed partial class AddRecurringPlanDialog : ContentDialog
             Frequency = freq,
             NextDueDate = selectedDate
         };
+        return new(true);
     }
 }

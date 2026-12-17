@@ -3,7 +3,9 @@ using Microsoft.UI.Xaml.Hosting;
 using Windows.UI.ViewManagement;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Controls.Primitives;
 using TheRichScript_WinUI.ViewModels;
+using TheRichScript_WinUI.Dialogs;
 
 namespace TheRichScript_WinUI.Views;
 
@@ -23,17 +25,15 @@ public sealed partial class SettingsPage : Page
             ConfigureSectionMotion();
             ViewModel.Attach();
             ViewModel.LoadCurrentSettings();
+            _ = ViewModel.WaitForCatalogAsync();
         };
         Unloaded += (_, _) =>
         {
             ViewModel.Detach();
-            CurrentPasswordBox.Password = string.Empty;
-            NewPasswordBox.Password = string.Empty;
-            ConfirmPasswordBox.Password = string.Empty;
         };
     }
 
-    private StackPanel[] GetSectionPanels() => [PersonalDetailsPanel, SecurityPanel, DangerPanel];
+    private StackPanel[] GetSectionPanels() => [DangerPanel];
 
     private bool _motionEnabled;
 
@@ -88,30 +88,19 @@ public sealed partial class SettingsPage : Page
         }
     }
 
-    private async void Avatar_Click(object sender, RoutedEventArgs e)
+    private async void PhotoOptions_Click(object sender, RoutedEventArgs e)
     {
-        await ViewModel.PreviewAvatarAsync(this.XamlRoot);
+        if (ViewModel.HasAvatar)
+            FlyoutBase.ShowAttachedFlyout((FrameworkElement)sender);
+        else
+            await ViewModel.UploadAvatarAsync();
     }
 
-    private async void UploadAvatar_Click(object sender, RoutedEventArgs e)
-    {
-        await ViewModel.UploadAvatarAsync(this.XamlRoot);
-    }
+    private async void PersonalDetails_Click(object sender, RoutedEventArgs e) =>
+        await new ProfileForm(ViewModel).ShowInPaneAsync();
 
-    private void CurrentPasswordBox_PasswordChanged(object sender, RoutedEventArgs e)
-    {
-        ViewModel.CurrentPassword = CurrentPasswordBox.Password;
-    }
-
-    private void NewPasswordBox_PasswordChanged(object sender, RoutedEventArgs e)
-    {
-        ViewModel.NewPassword = NewPasswordBox.Password;
-    }
-
-    private void ConfirmPasswordBox_PasswordChanged(object sender, RoutedEventArgs e)
-    {
-        ViewModel.ConfirmPassword = ConfirmPasswordBox.Password;
-    }
+    private async void Security_Click(object sender, RoutedEventArgs e) =>
+        await new PasswordForm(ViewModel).ShowInPaneAsync();
 
     private void ThemeComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
@@ -124,11 +113,11 @@ public sealed partial class SettingsPage : Page
 
     private async void ResetData_Click(object sender, RoutedEventArgs e)
     {
-        await ViewModel.ResetDataAsync(this.XamlRoot);
+        await ViewModel.ResetDataAsync();
     }
 
     private async void DeleteAccount_Click(object sender, RoutedEventArgs e)
     {
-        await ViewModel.DeleteAccountAsync(this.XamlRoot);
+        await ViewModel.DeleteAccountAsync();
     }
 }
