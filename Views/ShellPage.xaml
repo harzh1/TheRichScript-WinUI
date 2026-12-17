@@ -126,7 +126,7 @@
 
             <NavigationView.FooterMenuItems>
                 <NavigationViewItemSeparator />
-                <NavigationViewItem Content="Settings" Tag="Settings" ToolTipService.ToolTip="Settings (Ctrl+,)">
+                <NavigationViewItem x:Name="SettingsItem" Content="Settings" Tag="Settings" ToolTipService.ToolTip="Settings (Ctrl+,)">
                     <NavigationViewItem.Icon>
                         <ImageIcon Source="ms-appx:///Assets/Icons/nav_settings.png" Width="20" Height="20" />
                     </NavigationViewItem.Icon>

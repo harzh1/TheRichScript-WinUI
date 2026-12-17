@@ -36,13 +36,17 @@ public sealed partial class ShellPage : Page
         navService.Initialize(ContentFrame, rootFrame ?? ContentFrame);
         var mainWindow = App.MainWindowInstance as MainWindow;
         _loadingDelay.Tick += ShowLoading;
+        _connectTimer.Tick += async (_, _) => await CheckConnectAsync();
         Loaded += (_, _) =>
         {
+            _connectTimer.Start();
+            _ = CheckConnectAsync();
             navService.Navigated += NavService_Navigated;
             if (mainWindow != null) mainWindow.HamburgerToggleRequested += TogglePane;
         };
         Unloaded += (_, _) =>
         {
+            _connectTimer.Stop();
             _formResult?.TrySetResult(false);
             _formResult = null;
             ClearValue(PageLoadingProperty);
@@ -54,6 +58,32 @@ public sealed partial class ShellPage : Page
 
     internal static ShellPage? Current =>
         (App.MainWindowInstance as MainWindow)?.NavigationRootFrame.Content as ShellPage;
+
+    // Poll only for small revision IDs. No action previews or financial records on the navigation path.
+    private readonly DispatcherTimer _connectTimer = new() { Interval = TimeSpan.FromSeconds(30) };
+    private bool _checkingConnect;
+    private Models.ConnectChanges? _lastChanges;
+
+    internal async Task CheckConnectAsync(bool settingsRefreshed = false)
+    {
+        if (_checkingConnect || !IsLoaded) return;
+        _checkingConnect = true;
+        try
+        {
+            var response = await App.GetService<IApiService>().GetAsync<Models.ConnectChanges>("connect/changes");
+            if (!IsLoaded) return;
+            if (response.StatusCode == 404) _connectTimer.Stop();
+            if (!response.Success || response.Data is not { } changes || changes == _lastChanges) return;
+            var previous = _lastChanges;
+            SettingsItem.InfoBadge = changes.Pending > 0 ? new InfoBadge { Value = changes.Pending } : null;
+            if (previous != null && previous.PostedRevision != changes.PostedRevision)
+                App.GetService<IDataCacheService>().Invalidate(DataCacheType.All);
+            if (!settingsRefreshed && ContentFrame.Content is SettingsPage settings) await settings.RefreshConnectedAppsAsync();
+            _lastChanges = changes;
+        }
+        catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"Connect refresh skipped ({ex.GetType().Name})"); }
+        finally { _checkingConnect = false; }
+    }
 
     private Control? _returnFocus;
     private FocusState _returnState;

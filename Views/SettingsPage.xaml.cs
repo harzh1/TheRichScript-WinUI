@@ -24,16 +24,18 @@ public sealed partial class SettingsPage : Page
         {
             ConfigureSectionMotion();
             ViewModel.Attach();
+            _ = RefreshConnectedAppsAsync();
             ViewModel.LoadCurrentSettings();
             _ = ViewModel.WaitForCatalogAsync();
         };
         Unloaded += (_, _) =>
         {
+            ClearConnectedApps();
             ViewModel.Detach();
         };
     }
 
-    private StackPanel[] GetSectionPanels() => [DangerPanel];
+    private StackPanel[] GetSectionPanels() => [DangerPanel, ConnectPanel];
 
     private bool _motionEnabled;
 

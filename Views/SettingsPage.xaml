@@ -188,6 +188,36 @@
                 </Grid>
             </Button>
 
+            <ToggleButton x:Name="ConnectToggle" Click="ConnectToggle_Click"
+                          Style="{StaticResource SettingsHeaderToggleStyle}"
+                          HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                          AutomationProperties.Name="Connected apps"
+                          AutomationProperties.HelpText="Review requests, permissions and recent activity">
+                <Grid Style="{StaticResource SettingsHeaderGridStyle}">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <FontIcon Glyph="&#xE71B;" FontSize="16" />
+                    <StackPanel Grid.Column="1" Spacing="2">
+                        <TextBlock Text="Connected apps" FontWeight="SemiBold" />
+                        <TextBlock Text="Review requests, permissions and recent activity" FontSize="12" TextWrapping="Wrap"
+                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                    </StackPanel>
+                    <FontIcon Grid.Column="2" Glyph="&#xE70D;" FontSize="12"
+                              Visibility="{x:Bind ConnectToggle.IsChecked, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}, ConverterParameter=Inverse}" />
+                    <FontIcon Grid.Column="2" Glyph="&#xE70E;" FontSize="12"
+                              Visibility="{x:Bind ConnectToggle.IsChecked, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                </Grid>
+            </ToggleButton>
+            <StackPanel x:Name="ConnectPanel" Spacing="12" Margin="12,4,12,12"
+                        Visibility="{x:Bind ConnectToggle.IsChecked, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}}">
+                <Button Content="Refresh" Click="RefreshConnect_Click" />
+                <TextBlock x:Name="ConnectStatus" TextWrapping="Wrap" />
+                <StackPanel x:Name="ConnectRows" Spacing="12" />
+            </StackPanel>
+
             <ToggleButton x:Name="DangerToggle"
                           Style="{StaticResource SettingsHeaderToggleStyle}"
                           HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"

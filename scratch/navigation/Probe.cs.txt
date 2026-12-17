@@ -57,6 +57,16 @@ internal sealed class BenchmarkApi : HttpMessageHandler
         var currency = Foreign ? "USD" : "INR";
         object data = uri.AbsolutePath.Split('/').Last() switch
         {
+            "changes" => new { revision="1",postedRevision="",pending=1 },
+            "connect" => new {
+                resource="https://sample.invalid/mcp",
+                permissions=new Dictionary<string,string>{{"entries:write","Propose expenses and income entries"}},
+                connections=new[]{new{id="abc",clientName="Example Agent",scopes=new[]{"entries:write"},
+                    activatedAt=DateTimeOffset.UtcNow,expiresAt=DateTimeOffset.UtcNow.AddDays(30)}},
+                pending=new[]{new{id="request",connectionId="abc",tool="record_expense",fingerprint=new string('0',64),
+                    expiresAt=DateTimeOffset.UtcNow.AddMinutes(15),preview=new[]{new{account="Checking",amount="22.50",
+                    currency="INR",description="Lunch",assetId="cb437cdf-e455-42b4-931b-88b3f1fe2fc7"}}}},
+                history=Array.Empty<object>() },
             "me" when Preview => new {firstName="Aarav",lastName="Mehta",currency="INR",country="IN",email="preview@example.invalid"},
             "analytics" when Preview => Analytics(uri),
             "categories" when Preview => Categories.Select((name,i)=>new{id=$"{i}",name,monthlyLimit=Expenses[i]*1.2}),
@@ -211,6 +221,16 @@ public sealed partial class ShellPage
                 var goal = cache.CachedGoals!.First();
                 var debt = cache.CachedDebts!.First();
                 await CheckPane(new QuickAddForm(dashboardPage!.ViewModel));
+                var toggle = (Microsoft.UI.Xaml.Controls.Primitives.ToggleButton)settings.FindName("ConnectToggle");
+                toggle.IsChecked = true;
+                await settings.RefreshConnectedAppsAsync();
+                await Task.Delay(250);
+                if (((StackPanel)settings.FindName("ConnectRows")).Children.Count < 6) Fail("connected apps");
+                Inspect(settings,"Connected apps",settings.ActualWidth);
+                var sample = (await App.GetService<Services.IApiService>().GetAsync<Models.ConnectOverview>("connect")).Data!;
+                await CheckPane(new ConnectForm(sample.Connections.First(), sample.Pending.First()));
+                await CheckPane(new ConnectForm(sample.Connections.First(), sample.Permissions, assets.ToList()));
+                toggle.IsChecked = false;
                 await CheckPane(new PasswordForm(settings.ViewModel));
                 await CheckPane(new ProfileForm(settings.ViewModel));
                 await CheckPane(new PasswordConfirmationDialog("Confirm","Sample only"));
