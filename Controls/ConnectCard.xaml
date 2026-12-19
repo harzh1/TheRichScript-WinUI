@@ -4,15 +4,17 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <Border Padding="16" CornerRadius="8" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
             BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1">
-        <StackPanel x:Name="Body" Spacing="12">
+        <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="12" SizeChanged="ArrangeCommands">
             <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
-                <PersonPicture x:Name="Avatar" Width="36" Height="36" IsHitTestVisible="False" />
-                <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                <PersonPicture x:Name="Avatar" Width="36" Height="36" VerticalAlignment="Top" IsHitTestVisible="False" />
+                <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="4">
                     <TextBlock x:Name="NameLabel" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                    <StackPanel x:Name="Body" Spacing="3"/>
                     <TextBlock x:Name="Subtitle" Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                               TextWrapping="Wrap" />
+                               FontSize="12" TextWrapping="Wrap" />
                 </StackPanel>
             </Grid>
-        </StackPanel>
+            <StackPanel x:Name="Commands" Grid.Column="1" VerticalAlignment="Center"/>
+        </Grid>
     </Border>
 </UserControl>

@@ -23,6 +23,7 @@ public sealed partial class MainWindow : Window
     {
         InitializeComponent();
 
+        Controls.PillSearch.Apply(PageSearch);
         ExtendsContentIntoTitleBar = true;
         SetTitleBar(AppTitleBar);
         Helpers.WindowPlacement.Track(this);
@@ -136,7 +137,7 @@ public sealed partial class MainWindow : Window
         if (RootFrame.Content is not Views.ShellPage) return;
         // Leave room for both caption button groups and a draggable area.
         AppTitleBar.Subtitle = width < 820 ? string.Empty : "by Santara";
-        PageSearch.Width = width < 820 ? Math.Clamp(width - 460, 130, 200) : Math.Min(width - 620, 400);
+        PageSearch.Width = width < 820 ? Math.Clamp(width - 460, 130, 200) : Math.Min(width - 620, 516);
     }
 
     internal void UpdateWorkspaceChrome()
@@ -144,7 +145,7 @@ public sealed partial class MainWindow : Window
         var admin = RootFrame.Content as Views.AdminPage;
         bool unlocked = admin?.IsUnlocked == true;
         bool userWorkspace = RootFrame.Content is Views.ShellPage;
-        PageSearch.Visibility = userWorkspace ? Visibility.Visible : Visibility.Collapsed;
+        SearchHost.Visibility = userWorkspace ? Visibility.Visible : Visibility.Collapsed;
         if (userWorkspace) UpdateSearchWidth(RootGrid.ActualWidth);
         if (!userWorkspace)
         {

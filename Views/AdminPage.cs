@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Media;
 using TheRichScript_WinUI.Services;
 using TheRichScript_WinUI.Controls;
 
@@ -210,24 +211,31 @@ public sealed partial class AdminPage : Page
     private readonly Button find = new() {Content=new FontIcon { Glyph="\uE721",FontSize=16 }};
     private string query="";
     private int section;
-    private static readonly string[] Routes = ["overview","clients","users","audit","country","currency","health","control"];
+    private static readonly string[] Routes = ["overview","clients","users","audit","country","currency","health","control","settings"];
 
     private void SetupTools()
     {
-        find.Style=(Style)Application.Current.Resources["SmallHeaderIconButton"];
+        filter.CornerRadius=(CornerRadius)Application.Current.Resources["WorkspaceActionRadius"];
+        filter.Padding=new Thickness(14,5,10,6);
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(filter,"Filter users by status");
+        find.Style=(Style)Application.Current.Resources["SubtleButtonStyle"];
+        find.HorizontalAlignment=HorizontalAlignment.Left;
+        find.Margin=new Thickness(5,0,0,0);
+        find.Width=find.Height=30;
+        find.Padding=new Thickness(0);
+        find.CornerRadius=new CornerRadius(15);
         add.Style=(Style)Application.Current.Resources["SmallHeaderAccentButtonStyle"];
-        search.CornerRadius=(CornerRadius)Application.Current.Resources["WorkspaceActionRadius"];
-        search.Padding=new Thickness(14,5,8,6);
+        search.Style=(Style)Application.Current.Resources["WorkspaceSearchField"];
+        PillSearch.Apply(search);
+        search.Padding=new Thickness(40,5,10,6);
         Drawer.SizeChanged+=(_,e)=>Drawer.OpenPaneLength=Math.Min(480,e.NewSize.Width);
         CloseEditor.Click+=(_,_)=>Drawer.IsPaneOpen=false;
         Drawer.PaneClosed+=(_,_)=>{if(!Drawer.IsPaneOpen){Editor.Children.Clear(); saveEditor=null;}};
         Refresh.Click+=(_,_)=>LoadSection();
         tools.ColumnDefinitions.Add(new ColumnDefinition());
         tools.ColumnDefinitions.Add(new ColumnDefinition {Width=GridLength.Auto});
-        tools.ColumnDefinitions.Add(new ColumnDefinition {Width=GridLength.Auto});
         tools.Children.Add(search);
-        Grid.SetColumn(find,1);
-        Grid.SetColumn(add,2);
+        Grid.SetColumn(add,1);
         tools.Children.Add(find);
         tools.Children.Add(add);
         ToolTipService.SetToolTip(find,"Search");
@@ -413,9 +421,59 @@ public sealed partial class AdminPage : Page
         OpenEditor("Manage user",box,"Save changes",()=>Change("users",new{id,action="EDIT",firstName=first.Text.Trim(),lastName=last.Text.Trim()}));
     }
 
-    private static Grid TableRow(string name,string detail,string state,string action,Action? execute=null,string? symbol=null)
+    private static FrameworkElement StatusIndicator(string state)
+    {
+        var tone=state switch
+        {
+            "Active" or "VERIFIED"=>"Success",
+            "Suspended"=>"Caution",
+            "BLOCKED"=>"Critical",
+            _=>"Neutral"
+        };
+        var text=Label(state switch {
+            "VERIFIED"=>"Verified", "UNVERIFIED"=>"Unverified", "BLOCKED"=>"Blocked", _=>state
+        });
+        if (state is "Active" or "Suspended" or "Deleted")
+        {
+            var indicator=new Grid {ColumnSpacing=8,HorizontalAlignment=HorizontalAlignment.Left};
+            indicator.ColumnDefinitions.Add(new ColumnDefinition {Width=GridLength.Auto});
+            indicator.ColumnDefinitions.Add(new ColumnDefinition());
+            var dot=new Microsoft.UI.Xaml.Shapes.Ellipse {Width=7,Height=7,VerticalAlignment=VerticalAlignment.Center};
+            void UpdateDot() => dot.Fill=(Brush)Application.Current.Resources[$"SystemFillColor{tone}Brush"];
+            UpdateDot();
+            dot.ActualThemeChanged+=(_,_)=>UpdateDot();
+            text.FontSize=13;
+            text.VerticalAlignment=VerticalAlignment.Center;
+            Grid.SetColumn(text,1);
+            indicator.Children.Add(dot);
+            indicator.Children.Add(text);
+            return indicator;
+        }
+        text.FontSize=12;
+        text.FontWeight=Microsoft.UI.Text.FontWeights.SemiBold;
+        text.VerticalAlignment=VerticalAlignment.Center;
+        var badge=new Border {
+            HorizontalAlignment=HorizontalAlignment.Left,
+            VerticalAlignment=VerticalAlignment.Center,
+            MinHeight=24, Padding=new Thickness(10,3,10,3), CornerRadius=new CornerRadius(12),
+            Child=text
+        };
+        void UpdateColors()
+        {
+            var resources=Application.Current.Resources;
+            badge.Background=(Brush)resources[$"SystemFillColor{tone}BackgroundBrush"];
+            text.Foreground=(Brush)resources[tone=="Neutral"?"TextFillColorPrimaryBrush":$"SystemFillColor{tone}Brush"];
+        }
+        UpdateColors();
+        badge.ActualThemeChanged+=(_,_)=>UpdateColors();
+        return badge;
+    }
+
+    private static Grid TableRow(string name,string detail,string state,string action,Action? execute=null,string? symbol=null,bool statusBadge=false)
     {
         var row=new Grid {ColumnSpacing=12,Padding=new Thickness(4,10,4,10)};
+        row.RowDefinitions.Add(new RowDefinition {Height=GridLength.Auto});
+        row.RowDefinitions.Add(new RowDefinition {Height=GridLength.Auto});
         int start=symbol==null?0:1;
         if(symbol!=null)
         {
@@ -425,6 +483,7 @@ public sealed partial class AdminPage : Page
             mark.VerticalAlignment=VerticalAlignment.Center;
             mark.TextAlignment=TextAlignment.Center;
             mark.FontSize=execute==null?13:18;
+            Grid.SetRowSpan(mark,2);
             mark.FontWeight=Microsoft.UI.Text.FontWeights.SemiBold;
             row.Children.Add(mark);
         }
@@ -436,10 +495,7 @@ public sealed partial class AdminPage : Page
         title.FontWeight=Microsoft.UI.Text.FontWeights.SemiBold;
         identity.Children.Add(title);
         if(detail.Length>0)identity.Children.Add(Muted(detail));
-        var inline=Muted(state);
-        inline.Visibility=Visibility.Collapsed;
-        if(execute!=null)identity.Children.Add(inline);
-        var value=Muted(state);
+        var value=statusBadge?StatusIndicator(state):Muted(state);
         value.VerticalAlignment=VerticalAlignment.Center;
         FrameworkElement control=execute==null?Muted(action):ActionButton(action,execute);
         control.HorizontalAlignment=HorizontalAlignment.Right;
@@ -447,13 +503,19 @@ public sealed partial class AdminPage : Page
         Grid.SetColumn(identity,start);
         Grid.SetColumn(value,start+1);
         Grid.SetColumn(control,start+2);
+        Grid.SetRowSpan(control,2);
         row.Children.Add(identity);
         row.Children.Add(value);
         row.Children.Add(control);
         row.SizeChanged+=(_,args)=>{
             var compact=args.NewSize.Width<460;
-            value.Visibility=compact?Visibility.Collapsed:Visibility.Visible;
-            inline.Visibility=compact?Visibility.Visible:Visibility.Collapsed;
+            if(execute==null) value.Visibility=compact?Visibility.Collapsed:Visibility.Visible;
+            else
+            {
+                Grid.SetColumn(value,compact?start:start+1);
+                Grid.SetRow(value,compact?1:0);
+                value.Margin=new Thickness(0,compact?4:0,0,0);
+            }
             row.ColumnDefinitions[start+1].Width=new GridLength(compact?0:112);
         };
         return row;
@@ -486,6 +548,68 @@ public sealed partial class AdminPage : Page
             box.Children.Add(ActionButton("Delete "+route,()=>Confirm("Delete "+route,$"Remove {previous} ({code.Text}) from the catalog? Only unused records can be deleted.",route,new{action="DELETE",code=code.Text,previous})));
         OpenEditor((creating?"Add ":"Edit ")+route,box,creating?"Add "+route:"Save changes",Save);
     }
+    private void ShowPreferences()
+    {
+        status.Text="Appearance and admin security";
+        var service=App.GetService<ISettingsService>();
+        string[] themes=["Default","Light","Dark"];
+        var picker=new ComboBox { ItemsSource=new[]{"Use system setting","Light","Dark"},
+            SelectedIndex=Math.Max(0,Array.IndexOf(themes,service.Settings.AppTheme)) };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(picker,"App theme");
+        picker.SelectionChanged+=(_,_)=>{
+            if(picker.SelectedIndex<0)return;
+            service.Settings.AppTheme=themes[picker.SelectedIndex];
+            service.SaveSettings();
+        };
+        var appearance=new WrapRow();
+        var info=new StackPanel {Spacing=3,VerticalAlignment=VerticalAlignment.Center};
+        info.Children.Add(new TextBlock {Text="Appearance",FontWeight=Microsoft.UI.Text.FontWeights.SemiBold});
+        info.Children.Add(Muted("Applies to RichScript on this device."));
+        appearance.Children.Add(info);
+        appearance.Children.Add(picker);
+        rows.Children.Add(Card(appearance));
+        rows.Children.Add(Item("Admin password","Changing your password signs you out on all devices.","Change password",EditPassword));
+    }
+
+    private void EditPassword()
+    {
+        var box=new StackPanel {Spacing=12};
+        var current=new PasswordBox {Header="Current password",MaxLength=128};
+        var next=new PasswordBox {Header="New password",MaxLength=72};
+        var repeat=new PasswordBox {Header="Confirm new password",MaxLength=72};
+        var code=new TextBox {Header="Authenticator code",MaxLength=6,PlaceholderText="6 digits"};
+        box.Children.Add(current);
+        box.Children.Add(next);
+        box.Children.Add(Muted("Use at least 14 characters and no more than 72 UTF-8 bytes."));
+        box.Children.Add(repeat);
+        box.Children.Add(code);
+        box.Children.Add(Muted("Use a new code from your authenticator. After saving, sign in again on each device."));
+        OpenEditor("Change admin password",box,"Save and sign out",()=>{
+            if(current.Password.Length==0){Feedback("Enter your current password.");return;}
+            if(next.Password.Length<14 || System.Text.Encoding.UTF8.GetByteCount(next.Password)>72)
+                {Feedback("Use at least 14 characters and at most 72 UTF-8 bytes.");return;}
+            if(next.Password==current.Password){Feedback("Choose a different password.");return;}
+            if(next.Password!=repeat.Password){Feedback("The new passwords don’t match.");return;}
+            if(code.Text.Length!=6 || !code.Text.All(char.IsAsciiDigit)){Feedback("Enter the six-digit authenticator code.");return;}
+            Run(async version=>{
+                try
+                {
+                    await Request("password",new {currentPassword=current.Password,newPassword=next.Password,code=code.Text});
+                }
+                catch(HttpRequestException ex) when(ex.StatusCode==System.Net.HttpStatusCode.BadRequest)
+                {
+                    code.Text="";
+                    if(version==generation)Feedback("Check your current password and use a fresh authenticator code.");
+                    return;
+                }
+                if(version!=generation)return;
+                current.Password=next.Password=repeat.Password=code.Text="";
+                session=null;
+                SignOut();
+            });
+        });
+    }
+
     private async Task Render(int version)
     {
         var selected=(NavigationViewItem)AdminNav.SelectedItem;
@@ -500,7 +624,8 @@ public sealed partial class AdminPage : Page
         search.PlaceholderText=section switch {1=>"Search callbacks",2=>"Search name or email",3=>"Search action or target",5=>"Search name, symbol or code",_=>"Search name or code"};
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(search,search.PlaceholderText);
         var kind=new[]{"all","active","suspended","deleted"}[Math.Max(0,filter.SelectedIndex)];
-        var data=await Request($"{route}?offset={offset}&search={Uri.EscapeDataString(query)}&filter={kind}");
+        Refresh.Visibility=route=="settings"?Visibility.Collapsed:Visibility.Visible;
+        var data=route=="settings"?default:await Request($"{route}?offset={offset}&search={Uri.EscapeDataString(query)}&filter={kind}");
         if(version!=generation)return;
         rows.Children.Clear();
         scroll.ChangeView(null,0,null,true);
@@ -509,6 +634,7 @@ public sealed partial class AdminPage : Page
             displayedSection=section;
             entrance.Play(bodyPanel);
         }
+        if(route=="settings"){ShowPreferences();return;}
         status.Text=section switch {
             0=>"Workspace activity and access",
             1=>"Review callback ownership and manage agent permissions.",
@@ -551,7 +677,7 @@ public sealed partial class AdminPage : Page
             if(section==1)
             {
                 table.Children.Add(TableRow(Text(entry,"callback"),"",Text(entry,"status"),"Permissions",()=>
-                    ClientEditor(entry,data.GetProperty("permissions"))));
+                    ClientEditor(entry,data.GetProperty("permissions")),statusBadge:true));
             }
             else if(section==2)
             {
@@ -562,7 +688,7 @@ public sealed partial class AdminPage : Page
                     deleted?"Recover":"Manage",()=>{
                         if(deleted)Confirm("Recover user",email+" will return to Suspended. Restore access separately.",route,new{id=Text(entry,"id"),action="RECOVER"});
                         else EditUser(entry);
-                    }));
+                    },statusBadge:true));
             }
             else if(section is 4 or 5)
             {

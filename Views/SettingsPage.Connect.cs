@@ -53,19 +53,37 @@ public sealed partial class SettingsPage
                 return;
             }
             var data = result.Data;
-            ConnectStatus.Text = data.Pending.Length > 0 ? "Check the account and amount before approving." :
+            ConnectStatus.Text = data.Pending.Length > 0 ? $"Awaiting review ({data.Pending.Length})" :
                 data.Connections.Length == 0 ? "No apps connected. Add the server below in your agent, then sign in." :
                 "You're up to date. No requests need review.";
-            ConnectRows.Children.Add(Label($"Awaiting review ({data.Pending.Length})", true));
             foreach (var request in data.Pending)
             {
                 var grant = data.Connections.First(c => c.Id == request.ConnectionId);
-                var card = new ConnectCard(grant.ClientName, $"Expires {request.ExpiresAt.LocalDateTime:g}");
+                var card = new ConnectCard(grant.ClientName, $"Expires {request.ExpiresAt.LocalDateTime:dd MMM} · {request.ExpiresAt.LocalDateTime:t}");
                 ConnectRows.Children.Add(card);
                 var summary = request.Preview.Length == 1 ? Amount(request.Preview[0]) :
                     $"{request.Preview.Length} entries";
-                card.Rows.Children.Add(Label($"{Humanize(request.Tool)}  {summary}", true));
-                AddActions(card.Rows, ("Review", async () =>
+                var action = Humanize(request.Tool);
+                if (string.IsNullOrWhiteSpace(action)) action = "Request";
+                var title = Label($"{char.ToUpperInvariant(action[0])}{action[1..]}  ·  {summary}".TrimEnd(' ', '·'), true);
+                title.FontSize = 16;
+                card.Rows.Children.Add(title);
+                if (request.Preview.Length == 1)
+                {
+                    var item = request.Preview[0];
+                    var details = new List<string>();
+                    foreach (var key in new[] { "account", "destination", "description" })
+                        if (item.TryGetProperty(key, out var value) && value.ValueKind == JsonValueKind.String)
+                            details.Add(System.Text.RegularExpressions.Regex.Replace(value.ToString(), @"[\p{Cc}\p{Cf}]", " "));
+                    if (details.Count > 0)
+                    {
+                        var detail = Label(string.Join(" · ", details));
+                        detail.MaxLines = 2;
+                        detail.TextTrimming = TextTrimming.CharacterEllipsis;
+                        card.Rows.Children.Add(detail);
+                    }
+                }
+                AddActions(card.Actions, ("Review", async () =>
                 {
                     if (await new ConnectForm(grant, request).ShowInPaneAsync())
                         ShellPage.Current?.QueuePostingRefresh();
@@ -77,20 +95,19 @@ public sealed partial class SettingsPage
                             new { approve = false, request.Fingerprint }));
                 }));
             }
-            ConnectRows.Children.Add(Label($"Connected apps ({data.Connections.Length})", true));
+            if (data.Connections.Length > 0) ConnectRows.Children.Add(Label($"App permissions ({data.Connections.Length})", true));
             foreach (var grant in data.Connections)
             {
                 var last = grant.LastUsedAt is { } used ? $"Last used {used.LocalDateTime:g}" : "No recent use";
-                var card = new ConnectCard(grant.ClientName, $"{last} · Expires {grant.ExpiresAt.LocalDateTime:d}");
+                var card = new ConnectCard(grant.ClientName, $"Connected {grant.ActivatedAt.LocalDateTime:d} · {last} · Expires {grant.ExpiresAt.LocalDateTime:d}");
                 ConnectRows.Children.Add(card);
                 if (grant.Registered is bool registered)
                     card.Rows.Children.Add(Label(registered ? "Registered by RichScript" : "Unverified app · Read only", true));
-                card.Rows.Children.Add(Label($"Connected {grant.ActivatedAt.LocalDateTime:g}"));
                 card.Rows.Children.Add(Label(string.Join(" · ", grant.Scopes.Select(s => data.Permissions.GetValueOrDefault(s, s)))));
                 if (grant.Policy is { } policy)
                     card.Rows.Children.Add(Label($"Automatic expenses up to {policy.Currency} {policy.PerExpense} each, {policy.Daily} per UTC day."));
                 else if (grant.Scopes.Any(s => s.EndsWith(":write"))) card.Rows.Children.Add(Label("Approval required for every change."));
-                AddActions(card.Rows, ("Manage access", async () =>
+                AddActions(card.Actions, ("Manage access", async () =>
                 {
                     List<Asset> assets = grant.Scopes.Contains("entries:write")
                         ? await App.GetService<IDataCacheService>().GetAssetsAsync() : [];
@@ -115,8 +132,12 @@ public sealed partial class SettingsPage
                 }
                 catch { ConnectStatus.Text = "Select the server address and press Ctrl+C."; }
             };
-            ConnectRows.Children.Add(address);
-            ConnectRows.Children.Add(copy);
+            var setup = new StackPanel { Spacing = 8 };
+            setup.Children.Add(address);
+            setup.Children.Add(copy);
+            ConnectRows.Children.Add(new Expander { Header = "Connect another app", Content = setup,
+                IsExpanded = data.Connections.Length == 0, HorizontalAlignment = HorizontalAlignment.Stretch,
+                HorizontalContentAlignment = HorizontalAlignment.Stretch });
             var settings = App.GetService<ISettingsService>();
             var alerts = new CheckBox { Content = Label("Windows notifications for new requests while RichScript is running"),
                 IsChecked = settings.Settings.ConnectAlerts };
@@ -167,7 +188,8 @@ public sealed partial class SettingsPage
         var row = new WrapRow { Distribute = false };
         foreach (var (caption, run) in items)
         {
-            var button = new Button { Content = caption };
+            var button = new Button { Content = caption, Style = (Style)Application.Current.Resources[
+                caption == "Review" ? "SmallHeaderAccentButtonStyle" : "SmallHeaderButtonStyle"] };
             button.Click += async (_, _) =>
             {
                 if (_changingAccess) return;

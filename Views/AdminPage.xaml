@@ -46,7 +46,9 @@
                 <NavigationViewItem Content="Countries" Icon="World"/>
                 <NavigationViewItem Content="Currencies" Icon="Shop"/>
                 <NavigationViewItem Content="Ledger health" Icon="ReportHacked"/>
-                <NavigationViewItem Content="Connect controls" Icon="Setting"/>
+                <NavigationViewItem Content="Connect controls" Icon="Permissions"/>
+                <NavigationViewItemSeparator/>
+                <NavigationViewItem Content="Settings" Icon="Setting"/>
             </NavigationView.MenuItems>
             <ScrollViewer x:Name="scroll" HorizontalScrollBarVisibility="Disabled" HorizontalScrollMode="Disabled" HorizontalContentAlignment="Stretch">
                 <StackPanel x:Name="panel" Margin="24,20,24,40" Spacing="12">

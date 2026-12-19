@@ -46,12 +46,23 @@
                                   UriSource="ms-appx:///Assets/Square44x44Logo.scale-200.png" />
             </TitleBar.IconSource>
             <TitleBar.Content>
-                <AutoSuggestBox x:Name="PageSearch" Visibility="Collapsed"
-                                HorizontalAlignment="Stretch" VerticalAlignment="Center" MaxWidth="440" MinWidth="0"
-                                PlaceholderText="Find a page" QueryIcon="Find" Margin="8,0"
-                                CornerRadius="{StaticResource WorkspaceActionRadius}" Padding="14,5,8,6"
+                <Grid x:Name="SearchHost" Visibility="Collapsed" Margin="8,0" VerticalAlignment="Center">
+                <AutoSuggestBox x:Name="PageSearch"
+                                HorizontalAlignment="Stretch" VerticalAlignment="Center" MaxWidth="516" MinWidth="0"
+                                PlaceholderText="Find a page"
+                                CornerRadius="{StaticResource WorkspaceActionRadius}"
                                 AutomationProperties.Name="Find a page" ToolTipService.ToolTip="Find a page (Ctrl+K)"
-                                KeyboardAcceleratorPlacementMode="Hidden"/>
+                                KeyboardAcceleratorPlacementMode="Hidden">
+                    <AutoSuggestBox.TextBoxStyle>
+                        <Style TargetType="TextBox" BasedOn="{StaticResource AutoSuggestBoxTextBoxStyle}">
+                            <Setter Property="Padding" Value="40,5,10,6"/>
+                        </Style>
+                    </AutoSuggestBox.TextBoxStyle>
+                </AutoSuggestBox>
+                <FontIcon Glyph="&#xE721;" FontSize="14" Margin="14,0,0,0"
+                          HorizontalAlignment="Left" VerticalAlignment="Center" IsHitTestVisible="False"
+                          AutomationProperties.AccessibilityView="Raw"/>
+                </Grid>
             </TitleBar.Content>
             <TitleBar.RightHeader>
                 <StackPanel x:Name="AdminActions" Orientation="Horizontal" Spacing="4" Margin="0,0,8,0" Visibility="Collapsed">

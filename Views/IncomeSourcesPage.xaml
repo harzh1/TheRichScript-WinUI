@@ -53,7 +53,13 @@
                     </Grid.ColumnDefinitions>
 
                     <!-- Search Input -->
-                    <TextBox Grid.Column="0" Text="{x:Bind ViewModel.SearchText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" PlaceholderText="Search name, note or account" VerticalAlignment="Center" />
+                    <Grid Grid.Column="0" VerticalAlignment="Center">
+                        <TextBox Style="{StaticResource WorkspaceSearchField}" PlaceholderText="Search income sources"
+                                 AutomationProperties.Name="Search name, note or account" ToolTipService.ToolTip="Search name, note or account"
+                                 Text="{x:Bind ViewModel.SearchText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                        <FontIcon Glyph="&#xE721;" FontSize="14" Margin="12,0,0,0" HorizontalAlignment="Left"
+                                  VerticalAlignment="Center" IsHitTestVisible="False" AutomationProperties.AccessibilityView="Raw"/>
+                    </Grid>
 
                     <!-- Classification Filter -->
                     <ComboBox Grid.Column="1" ItemsSource="{x:Bind ViewModel.TypeFilterOptions}" SelectedItem="{x:Bind ViewModel.SelectedTypeFilter, Mode=TwoWay}" HorizontalAlignment="Stretch" VerticalAlignment="Center" PlaceholderText="All Types" />

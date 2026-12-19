@@ -54,10 +54,13 @@
                     </Grid.ColumnDefinitions>
 
                     <!-- Search Input -->
-                    <TextBox Grid.Column="0"
-                             Text="{x:Bind ViewModel.SearchText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                             PlaceholderText="Search goals by name..."
-                             VerticalAlignment="Center" />
+                    <Grid Grid.Column="0" VerticalAlignment="Center">
+                        <TextBox Style="{StaticResource WorkspaceSearchField}" PlaceholderText="Search goals"
+                                 AutomationProperties.Name="Search goals by name..." ToolTipService.ToolTip="Search goals by name..."
+                                 Text="{x:Bind ViewModel.SearchText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                        <FontIcon Glyph="&#xE721;" FontSize="14" Margin="12,0,0,0" HorizontalAlignment="Left"
+                                  VerticalAlignment="Center" IsHitTestVisible="False" AutomationProperties.AccessibilityView="Raw"/>
+                    </Grid>
 
                     <!-- Status Filter -->
                     <ComboBox Grid.Column="1"

@@ -213,8 +213,13 @@
             </ToggleButton>
             <StackPanel x:Name="ConnectPanel" Spacing="12" Margin="12,4,12,12"
                         Visibility="{x:Bind ConnectToggle.IsChecked, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}}">
-                <Button Content="Refresh" Click="RefreshConnect_Click" />
-                <TextBlock x:Name="ConnectStatus" TextWrapping="Wrap" />
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                    <TextBlock x:Name="ConnectStatus" TextWrapping="Wrap" VerticalAlignment="Center" FontWeight="SemiBold" />
+                    <Button Grid.Column="1" Style="{StaticResource SmallHeaderIconButton}" Click="RefreshConnect_Click"
+                            AutomationProperties.Name="Refresh connected apps" ToolTipService.ToolTip="Refresh connected apps">
+                        <FontIcon Glyph="&#xE72C;" FontSize="14"/>
+                    </Button>
+                </Grid>
                 <StackPanel x:Name="ConnectRows" Spacing="12" />
             </StackPanel>
 
