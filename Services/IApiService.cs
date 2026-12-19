@@ -305,6 +305,14 @@ public class ApiService : IApiService
             }
         }
 
+        return rawContent.Length >= 8192
+            ? await Task.Run(() => ParseResponse<T>(rawContent, response, requestContext))
+            : ParseResponse<T>(rawContent, response, requestContext);
+    }
+
+    private ApiResponse<T> ParseResponse<T>(string rawContent, HttpResponseMessage response, string requestContext)
+    {
+        var statusCode = (int)response.StatusCode;
         try
         {
             using var doc = JsonDocument.Parse(rawContent);
@@ -338,7 +346,7 @@ public class ApiService : IApiService
             }
             else if (root.TryGetProperty("data", out var dataProp))
             {
-                result.Data = JsonSerializer.Deserialize<T>(dataProp.GetRawText(), JsonOptions);
+                result.Data = dataProp.Deserialize<T>(JsonOptions);
             }
             else if (root.TryGetProperty("user", out var userProp))
             {

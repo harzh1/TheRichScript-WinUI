@@ -359,7 +359,8 @@ public sealed partial class ShellPage
             await Task.Delay(900);
             var calibration=ticks.ToArray();
             var menu=NavView.MenuItems.Concat(NavView.FooterMenuItems).OfType<NavigationViewItem>()
-                .ToDictionary(item => (string)item.Tag);
+                .Where(item => item.Visibility == Visibility.Visible).ToDictionary(item => (string)item.Tag);
+            if(menu.ContainsKey("Admin")) throw new Exception("Admin navigation visible to USER");
             if(menu.Count!=8) throw new Exception("Expected eight sidebar destinations");
             string[] pass=["Transactions","BudgetsPlans","IncomeSources","Templates","Assets","Analytics","Budgets","Categories","Goals","Debts","Settings","Dashboard"];
             string[] route=BenchmarkApi.Foreign ? ["Goals","Debts","Settings","Dashboard"] :

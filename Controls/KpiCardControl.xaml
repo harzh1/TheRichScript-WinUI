@@ -3,12 +3,12 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     IsTabStop="False">
-    <Button x:Name="Tile" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+    <Button x:Name="Tile" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" VerticalAlignment="Stretch" VerticalContentAlignment="Stretch"
             IsHitTestVisible="False" IsTabStop="False"
             Padding="12,10" CornerRadius="8"
             BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
             Background="{ThemeResource CardBackgroundFillColorDefaultBrush}">
-        <StackPanel Spacing="3">
+        <Grid RowDefinitions="*,Auto,Auto" RowSpacing="3">
             <Grid ColumnSpacing="7">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto"/>
@@ -21,11 +21,11 @@
                 <TextBlock x:Name="TitleText" Grid.Column="1" VerticalAlignment="Center" FontSize="13" TextWrapping="Wrap" MaxLines="2"
                            Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextTrimming="CharacterEllipsis"/>
             </Grid>
-            <Viewbox Stretch="Uniform" HorizontalAlignment="Left" Height="28">
+            <Viewbox Grid.Row="1" Stretch="Uniform" HorizontalAlignment="Left" Height="28">
                 <TextBlock x:Name="ValueText" FontSize="21" FontWeight="SemiBold"/>
             </Viewbox>
-            <TextBlock x:Name="SubtitleText" Visibility="Collapsed" TextWrapping="Wrap" MaxLines="2" FontSize="11" Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+            <TextBlock Grid.Row="2" x:Name="SubtitleText" Visibility="Collapsed" TextWrapping="Wrap" MaxLines="2" FontSize="11" Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                        TextTrimming="CharacterEllipsis"/>
-        </StackPanel>
+        </Grid>
     </Button>
 </UserControl>

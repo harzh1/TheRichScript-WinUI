@@ -24,7 +24,7 @@ public partial class LoginViewModel : ObservableObject
     private bool isLoading;
 
     [ObservableProperty]
-    private string loadingStatusText = "Sign In";
+    private string loadingStatusText = "Sign in";
 
     [ObservableProperty]
     private string? errorMessage;
@@ -76,7 +76,8 @@ public partial class LoginViewModel : ObservableObject
             if (response.Success)
             {
                 LogMessage($"Login succeeded for: {Email.Trim()}");
-                _navigationService.NavigateRoot(typeof(Views.ShellPage));
+                Password = string.Empty;
+                _navigationService.OpenWorkspace(_authService);
             }
             else
             {
@@ -92,7 +93,7 @@ public partial class LoginViewModel : ObservableObject
         finally
         {
             IsLoading = false;
-            LoadingStatusText = "Sign In";
+            LoadingStatusText = "Sign in";
         }
     }
 

@@ -41,7 +41,12 @@ public sealed partial class ShellPage : Page
             StartConnect();
             DispatcherQueue.TryEnqueue(ConnectNotifications.TryReview);
             navService.Navigated += NavService_Navigated;
-            if (mainWindow != null) mainWindow.HamburgerToggleRequested += TogglePane;
+            if (mainWindow != null)
+            {
+                mainWindow.HamburgerToggleRequested += TogglePane;
+                mainWindow.WorkspaceSearch.TextChanged += SearchChanged;
+                mainWindow.WorkspaceSearch.QuerySubmitted += SearchSubmitted;
+            }
         };
         Unloaded += (_, _) =>
         {
@@ -51,7 +56,12 @@ public sealed partial class ShellPage : Page
             ClearValue(PageLoadingProperty);
             SetLoading(false);
             navService.Navigated -= NavService_Navigated;
-            if (mainWindow != null) mainWindow.HamburgerToggleRequested -= TogglePane;
+            if (mainWindow != null)
+            {
+                mainWindow.HamburgerToggleRequested -= TogglePane;
+                mainWindow.WorkspaceSearch.TextChanged -= SearchChanged;
+                mainWindow.WorkspaceSearch.QuerySubmitted -= SearchSubmitted;
+            }
         };
     }
 
@@ -136,27 +146,10 @@ public sealed partial class ShellPage : Page
 
     private void NavView_Loaded(object sender, RoutedEventArgs e)
     {
-        // Sync hamburger visibility on initial load
-        UpdateHamburgerVisibility(NavView.DisplayMode);
-
         // Navigate to dashboard by default
         if (NavView.MenuItems.Count > 0 && NavView.SelectedItem == null)
         {
             NavView.SelectedItem = NavView.MenuItems[0];
-        }
-    }
-
-    private void NavView_DisplayModeChanged(NavigationView sender, NavigationViewDisplayModeChangedEventArgs args)
-    {
-        UpdateHamburgerVisibility(args.DisplayMode);
-    }
-
-    private void UpdateHamburgerVisibility(NavigationViewDisplayMode displayMode)
-    {
-        // Show the title bar hamburger button only when NOT in Expanded mode
-        if (App.MainWindowInstance is MainWindow mainWindow)
-        {
-            mainWindow.SetHamburgerVisible(displayMode != NavigationViewDisplayMode.Expanded);
         }
     }
 
@@ -228,13 +221,12 @@ public sealed partial class ShellPage : Page
     {
         args.Handled = true;
         if (Editing || ViewModel.IsBusy) return;
-        NavView.IsPaneOpen = true;
-        DispatcherQueue.TryEnqueue(() =>
-        {
-            PageSearch.Focus(FocusState.Keyboard);
-            PageSearch.ItemsSource = Destinations.Keys.ToArray();
-            PageSearch.IsSuggestionListOpen = true;
-        });
+        if (App.MainWindowInstance is not MainWindow window) return;
+        var search = window.WorkspaceSearch;
+        search.Focus(FocusState.Keyboard);
+        search.ItemsSource = Destinations.Keys.Where(label =>
+            label.Contains(search.Text.Trim(), StringComparison.CurrentCultureIgnoreCase)).ToArray();
+        search.IsSuggestionListOpen = true;
     }
 
     private void SearchChanged(AutoSuggestBox sender, AutoSuggestBoxTextChangedEventArgs args)
@@ -357,7 +349,7 @@ public sealed partial class ShellPage : Page
     }
 
     private readonly Windows.UI.ViewManagement.UISettings _preferences = new();
-    private CompositionAnimationGroup? _pageEntrance;
+    private readonly WorkspaceEntrance _pageEntrance = new();
     private ScalarKeyFrameAnimation? _tabFade;
     private string? _currentSection;
 
@@ -367,11 +359,8 @@ public sealed partial class ShellPage : Page
         if (changedTab)
         {
             // A quick tab click can arrive before the section has finished entering.
-            if (_pageEntrance != null)
-            {
-                ContentFrame.StopAnimation(_pageEntrance);
-                HeaderActions.StopAnimation(_pageEntrance);
-            }
+            _pageEntrance.Stop(ContentFrame);
+            _pageEntrance.Stop(HeaderActions);
             if (_tabFade == null)
             {
                 var compositor = ElementCompositionPreview.GetElementVisual(ContentFrame).Compositor;
@@ -387,29 +376,8 @@ public sealed partial class ShellPage : Page
         }
 
         if (_tabFade != null) ContentFrame.StopAnimation(_tabFade);
-        if (_pageEntrance == null)
-        {
-            // Keep tabs and the shell title anchored, including during rapid navigation.
-            var compositor = ElementCompositionPreview.GetElementVisual(ContentFrame).Compositor;
-            var ease = compositor.CreateCubicBezierEasingFunction(new Vector2(0.1f, 0.9f), new Vector2(0.2f, 1f));
-            var slide = compositor.CreateVector3KeyFrameAnimation();
-            slide.Target = nameof(Translation);
-            slide.StopBehavior = AnimationStopBehavior.SetToFinalValue;
-            slide.Duration = TimeSpan.FromMilliseconds(210);
-            slide.InsertKeyFrame(0, new Vector3(0, 24, 0));
-            slide.InsertKeyFrame(1, Vector3.Zero, ease);
-            var fade = compositor.CreateScalarKeyFrameAnimation();
-            fade.Target = nameof(Opacity);
-            fade.StopBehavior = AnimationStopBehavior.SetToFinalValue;
-            fade.Duration = TimeSpan.FromMilliseconds(145);
-            fade.InsertKeyFrame(0, 0.25f);
-            fade.InsertKeyFrame(1, 1, ease);
-            _pageEntrance = compositor.CreateAnimationGroup();
-            _pageEntrance.Add(slide);
-            _pageEntrance.Add(fade);
-        }
-        ContentFrame.StartAnimation(_pageEntrance);
-        if (HeaderActions.Content != null) HeaderActions.StartAnimation(_pageEntrance);
+        _pageEntrance.Play(ContentFrame);
+        if (HeaderActions.Content != null) _pageEntrance.Play(HeaderActions);
     }
 
     private void NavService_Navigated(Type? pageType)

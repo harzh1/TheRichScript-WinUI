@@ -15,7 +15,11 @@ public sealed partial class LoginPage : Page
         InitializeComponent();
         ViewModel = App.GetService<LoginViewModel>();
         DataContext = ViewModel;
-        Loaded += (s, e) => (App.MainWindowInstance as MainWindow)?.SetHamburgerVisible(false);
+        Loaded += (_, _) =>
+        {
+            (App.MainWindowInstance as MainWindow)?.SetHamburgerVisible(false);
+            EmailBox.Focus(Microsoft.UI.Xaml.FocusState.Programmatic);
+        };
     }
 
     private void PasswordBox_PasswordChanged(object sender, Microsoft.UI.Xaml.RoutedEventArgs e)
@@ -30,7 +34,8 @@ public sealed partial class LoginPage : Page
 
         if (e.Key == VirtualKey.Enter)
         {
-            if (ViewModel.LoginCommand.CanExecute(null))
+            e.Handled = true;
+            if (!ViewModel.IsLoading && ViewModel.LoginCommand.CanExecute(null))
             {
                 ViewModel.LoginCommand.Execute(null);
             }
@@ -41,7 +46,8 @@ public sealed partial class LoginPage : Page
     {
         if (e.Key == VirtualKey.Enter)
         {
-            PasswordBox.Focus(Microsoft.UI.Xaml.FocusState.Programmatic);
+            e.Handled = true;
+            PasswordBox.Focus(Microsoft.UI.Xaml.FocusState.Keyboard);
         }
     }
 

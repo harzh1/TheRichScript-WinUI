@@ -51,12 +51,13 @@ internal static class FinanceChart
         var low = Math.Min(0, traces.Min(t => t.Values.Min()));
         var high = Math.Max(0, traces.Max(t => t.Values.Max()));
         var step = NiceStep(Math.Max(0.0001, high - low) / 4);
+        if (unit == "count") step = Math.Ceiling(step);
         var min = Math.Floor(low / step) * step;
         var max = high == low ? 1 : Math.Ceiling(high / step) * step;
         if (min > scale.Maximum) scale.Maximum = max;
         scale.Minimum = min;
         scale.Maximum = max;
-        scale.Spacing = high == low ? 0.25 : step;
+        scale.Spacing = high == low && unit != "count" ? 0.25 : step;
 
         if (reuse)
         {
@@ -113,7 +114,12 @@ internal static class FinanceChart
         if (labels.Length <= 8)
         {
             var lines = labels.Select((label, i) => label + "    " +
-                string.Join("    ", traces.Select(t => unit == "%" ? $"{t.Name}  {t.Values[i]:N1}%" : $"{t.Name}  {unit}{t.Values[i]:N2}")));
+                string.Join("    ", traces.Select(t => unit switch
+                {
+                    "%" => $"{t.Name}  {t.Values[i]:N1}%",
+                    "count" => $"{t.Name}  {t.Values[i]:N0}",
+                    _ => $"{t.Name}  {unit}{t.Values[i]:N2}"
+                })));
             var summary = string.Join(Environment.NewLine, lines);
             ToolTipService.SetToolTip(chart, summary);
             AutomationProperties.SetHelpText(chart, summary);

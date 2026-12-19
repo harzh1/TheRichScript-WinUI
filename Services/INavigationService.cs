@@ -9,6 +9,12 @@ public interface INavigationService
     void Initialize(Frame shellFrame, Frame rootFrame);
     bool NavigateTo(Type pageType, object? parameter = null, NavigationTransitionInfo? transitionInfo = null);
     bool NavigateRoot(Type pageType, object? parameter = null);
+    bool OpenWorkspace(IAuthService auth) => NavigateRoot(auth.CurrentUser?.Role switch
+    {
+        "ADMIN" when auth.IsAuthenticated => typeof(Views.AdminPage),
+        "USER" when auth.IsAuthenticated => typeof(Views.ShellPage),
+        _ => typeof(Views.LoginPage)
+    });
     bool GoBack();
     bool CanGoBack { get; }
     Type? CurrentPageType { get; }

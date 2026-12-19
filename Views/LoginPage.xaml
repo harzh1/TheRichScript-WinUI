@@ -1,93 +1,50 @@
 <Page
     x:Class="TheRichScript_WinUI.Views.LoginPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-    xmlns:layout="using:TheRichScript_WinUI.Controls"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
-    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-    xmlns:vm="using:TheRichScript_WinUI.ViewModels"
-    mc:Ignorable="d">
+    xmlns:layout="using:TheRichScript_WinUI.Controls">
 
-    <Grid Background="Transparent">
-        <ScrollViewer VerticalScrollBarVisibility="Auto">
-            <Border
-                HorizontalAlignment="Stretch"
-                VerticalAlignment="Center"
-                MaxWidth="420"
-                Margin="12,24,12,24"
-                Style="{StaticResource FluentCardStyle}"
-                Padding="32,28">
-
-                <StackPanel Spacing="18">
-                    <!-- App Header -->
-                    <StackPanel HorizontalAlignment="Center" Spacing="8" Margin="0,0,0,4">
-                        <Image Source="ms-appx:///Assets/Square150x150Logo.scale-200.png"
-                               Width="56" Height="56"
-                               HorizontalAlignment="Center" />
-                        <TextBlock Text="RichScript" Style="{StaticResource PageHeaderTextStyle}" HorizontalAlignment="Center" />
-                        <TextBlock TextWrapping="Wrap" TextAlignment="Center" Text="Sign in to your native finance workspace" Foreground="{ThemeResource TextFillColorSecondaryBrush}" FontSize="13" HorizontalAlignment="Center" />
-                    </StackPanel>
-
-                    <!-- Error InfoBar -->
-                    <InfoBar
-                        IsOpen="{x:Bind ViewModel.ErrorMessage, Mode=OneWay, Converter={StaticResource NotNullToBoolConverter}}"
-                        Severity="Error"
-                        Title="Login Failed"
-                        Message="{x:Bind ViewModel.ErrorMessage, Mode=OneWay}"
-                        IsClosable="False" />
-
-                    <!-- Form Fields -->
-                    <StackPanel Spacing="14">
-                        <StackPanel Spacing="6">
-                            <TextBlock Text="Email Address" Style="{StaticResource StatLabelTextStyle}" />
-                            <TextBox x:Name="EmailBox"
-                                     Text="{x:Bind ViewModel.Email, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                                     PlaceholderText="name@example.com"
-                                     KeyDown="EmailBox_KeyDown" />
-                        </StackPanel>
-
-                        <StackPanel Spacing="6">
-                            <TextBlock Text="Password" Style="{StaticResource StatLabelTextStyle}" />
-                            <PasswordBox x:Name="PasswordBox"
-                                         PlaceholderText="••••••••"
-                                         PasswordRevealMode="Peek"
-                                         KeyDown="PasswordBox_KeyDown"
-                                         PasswordChanged="PasswordBox_PasswordChanged" />
-                        </StackPanel>
-                    </StackPanel>
-
-                    <!-- Action Button -->
-                    <Button
-                        x:Name="SignInButton"
-                        Style="{StaticResource AccentButtonStyle}"
-                        HorizontalAlignment="Stretch"
-                        Height="40"
-                        Margin="0,4,0,0"
-                        Click="SignInButton_Click"
-                        Command="{x:Bind ViewModel.LoginCommand}"
-                        IsEnabled="{x:Bind ViewModel.IsLoading, Mode=OneWay, Converter={StaticResource InverseBooleanConverter}}">
-                        <StackPanel Orientation="Horizontal" Spacing="8">
-                            <ProgressRing Width="16" Height="16"
-                                          IsActive="{x:Bind ViewModel.IsLoading, Mode=OneWay}"
-                                          Visibility="{x:Bind ViewModel.IsLoading, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}}" />
-                            <TextBlock Text="{x:Bind ViewModel.LoadingStatusText, Mode=OneWay}" FontWeight="SemiBold" />
-                        </StackPanel>
-                    </Button>
-
-                    <MenuFlyoutSeparator Margin="0,2" />
-
-                    <!-- Footer Navigation -->
-                    <StackPanel Spacing="8" HorizontalAlignment="Center">
-                        <layout:WrapRow HorizontalAlignment="Center" Spacing="4" Distribute="False">
-                            <TextBlock Text="Don't have an account?" Foreground="{ThemeResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" />
-                            <HyperlinkButton Content="Create Account" Command="{x:Bind ViewModel.NavigateToRegisterCommand}" Padding="4,2" />
-                        </layout:WrapRow>
-
-                        <!-- Company Brand -->
-                        <TextBlock Text="Crafted by Santara" FontSize="11" Foreground="{ThemeResource TextFillColorTertiaryBrush}" HorizontalAlignment="Center" />
-                    </StackPanel>
+    <ScrollViewer VerticalScrollBarVisibility="Auto" VerticalContentAlignment="Center" Padding="20,24">
+        <StackPanel MaxWidth="400" HorizontalAlignment="Stretch" VerticalAlignment="Center" Spacing="16">
+            <Grid ColumnSpacing="16" Margin="0,0,0,8">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <Image Source="ms-appx:///Assets/Square150x150Logo.scale-200.png" Width="52" Height="52"
+                       AutomationProperties.AccessibilityView="Raw" />
+                <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
+                    <TextBlock Text="Sign in to RichScript" Style="{ThemeResource TitleTextBlockStyle}"
+                               AutomationProperties.HeadingLevel="Level1" TextWrapping="Wrap" />
+                    <TextBlock Text="Use your RichScript email and password."
+                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
                 </StackPanel>
-            </Border>
-        </ScrollViewer>
-    </Grid>
+            </Grid>
+            <InfoBar IsOpen="{x:Bind ViewModel.ErrorMessage, Mode=OneWay, Converter={StaticResource NotNullToBoolConverter}}"
+                     Severity="Error" IsClosable="False" Message="{x:Bind ViewModel.ErrorMessage, Mode=OneWay}" />
+            <TextBox x:Name="EmailBox" Header="Email address" InputScope="EmailSmtpAddress"
+                     IsSpellCheckEnabled="False" IsTextPredictionEnabled="False"
+                     Text="{x:Bind ViewModel.Email, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" KeyDown="EmailBox_KeyDown" />
+            <PasswordBox x:Name="PasswordBox" Header="Password" PasswordRevealMode="Peek"
+                         KeyDown="PasswordBox_KeyDown" PasswordChanged="PasswordBox_PasswordChanged" />
+            <Grid layout:ResponsiveGrid.Mode="Fields" ColumnSpacing="12" Margin="0,8,0,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <Button x:Name="SignInButton" Style="{StaticResource AccentButtonStyle}" HorizontalAlignment="Stretch"
+                        Click="SignInButton_Click" Command="{x:Bind ViewModel.LoginCommand}"
+                        IsEnabled="{x:Bind ViewModel.IsLoading, Mode=OneWay, Converter={StaticResource InverseBooleanConverter}}">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <ProgressRing Width="16" Height="16" IsActive="{x:Bind ViewModel.IsLoading, Mode=OneWay}"
+                                      Visibility="{x:Bind ViewModel.IsLoading, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                        <TextBlock Text="{x:Bind ViewModel.LoadingStatusText, Mode=OneWay}" />
+                    </StackPanel>
+                </Button>
+                <Button Grid.Column="1" Content="Create account" HorizontalAlignment="Stretch"
+                        IsEnabled="{x:Bind ViewModel.IsLoading, Mode=OneWay, Converter={StaticResource InverseBooleanConverter}}"
+                        Command="{x:Bind ViewModel.NavigateToRegisterCommand}" />
+            </Grid>
+        </StackPanel>
+    </ScrollViewer>
 </Page>

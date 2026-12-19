@@ -132,7 +132,7 @@ public partial class RegisterViewModel : ObservableObject
             var response = await _authService.RegisterAsync(req);
             if (response.Success)
             {
-                _navigationService.NavigateRoot(typeof(Views.ShellPage));
+                _navigationService.OpenWorkspace(_authService);
             }
             else
             {

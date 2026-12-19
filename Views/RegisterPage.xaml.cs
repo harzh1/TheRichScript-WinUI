@@ -14,7 +14,18 @@ public sealed partial class RegisterPage : Page
         ViewModel = App.GetService<RegisterViewModel>();
         DataContext = ViewModel;
         Loaded += async (_, _) => await ViewModel.WaitForCatalogAsync();
-        Loaded += (s, e) => (App.MainWindowInstance as MainWindow)?.SetHamburgerVisible(false);
+        Loaded += (_, _) =>
+        {
+            (App.MainWindowInstance as MainWindow)?.SetHamburgerVisible(false);
+            FirstNameBox.Focus(Microsoft.UI.Xaml.FocusState.Programmatic);
+        };
+    }
+
+    private void EmailBox_KeyDown(object sender, Microsoft.UI.Xaml.Input.KeyRoutedEventArgs e)
+    {
+        if (e.Key != Windows.System.VirtualKey.Enter) return;
+        e.Handled = true;
+        PasswordBox.Focus(FocusState.Keyboard);
     }
 
     private void PasswordBox_PasswordChanged(object sender, RoutedEventArgs e)
@@ -26,6 +37,8 @@ public sealed partial class RegisterPage : Page
     {
         if (e.Key == Windows.System.VirtualKey.Enter)
         {
+            e.Handled = true;
+            if (ViewModel.IsLoading) return;
             RegisterButton_Click(sender, e);
             if (ViewModel.RegisterCommand.CanExecute(null))
             {

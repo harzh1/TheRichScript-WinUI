@@ -9,8 +9,27 @@ public sealed partial class ShellPage
     private CancellationTokenSource? _connectSession;
     private Models.ConnectChanges? _lastChanges;
 
+    // The approval response and the long poll can report the same posting.
+    private readonly DispatcherTimer postingTimer = new() { Interval = TimeSpan.FromMilliseconds(300) };
+
+    internal void QueuePostingRefresh()
+    {
+        if (!IsLoaded || postingTimer.IsEnabled) return;
+        postingTimer.Tick += RefreshPostedData;
+        postingTimer.Start();
+    }
+
+    private void RefreshPostedData(object? sender, object args)
+    {
+        postingTimer.Stop();
+        postingTimer.Tick -= RefreshPostedData;
+        if (IsLoaded) App.GetService<IDataCacheService>().Invalidate(DataCacheType.All);
+    }
+
     private void StopConnect()
     {
+        postingTimer.Stop();
+        postingTimer.Tick -= RefreshPostedData;
         _connectSession?.Cancel();
         _connectSession?.Dispose();
         _connectSession = null;
@@ -47,10 +66,11 @@ public sealed partial class ShellPage
                     if (previous != changes)
                     {
                         _lastChanges = changes;
-                        SettingsItem.InfoBadge = changes.Pending > 0 ? new InfoBadge { Value = changes.Pending } : null;
+                        if (previous?.Pending != changes.Pending)
+                            SettingsItem.InfoBadge = changes.Pending > 0 ? new InfoBadge { Value = changes.Pending } : null;
                         if (changes.Pending == 0) ConnectNotice.IsOpen = false;
                         if (previous != null && changes.PostedRevision != previous.PostedRevision)
-                            App.GetService<IDataCacheService>().Invalidate(DataCacheType.All);
+                            QueuePostingRefresh();
                         if (previous != null && changes.Pending > previous.Pending)
                         {
                             if (ContentFrame.Content is not SettingsPage) ConnectNotice.IsOpen = true;

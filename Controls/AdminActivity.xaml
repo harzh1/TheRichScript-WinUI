@@ -1,0 +1,24 @@
+<UserControl x:Class="TheRichScript_WinUI.Controls.AdminActivity"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:charts="using:Microsoft.UI.Xaml.Controls.Charts"
+    xmlns:controls="using:TheRichScript_WinUI.Controls">
+    <Border Style="{StaticResource FluentCardStyle}" Padding="16,14">
+        <StackPanel Spacing="8">
+            <controls:WrapRow>
+                <TextBlock Text="Account activity" Style="{StaticResource SectionHeaderTextStyle}" FontSize="16"/>
+                <TextBlock Text="Last 7 days · UTC" Style="{StaticResource StatLabelTextStyle}" HorizontalAlignment="Right"/>
+            </controls:WrapRow>
+            <StackPanel Orientation="Horizontal" Spacing="6">
+                <Ellipse Width="8" Height="8" Fill="{StaticResource FlowIncomeBrush}"/>
+                <TextBlock x:Name="Users" FontSize="12"/>
+                <Ellipse Width="8" Height="8" Margin="8,0,0,0" Fill="{StaticResource PortfolioBrush}"/>
+                <TextBlock x:Name="Grants" FontSize="12"/>
+            </StackPanel>
+            <charts:Chart x:Name="Activity" Height="150" Background="Transparent"
+                BorderBrush="{ThemeResource ControlStrokeColorDefaultBrush}"
+                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                AutomationProperties.Name="Daily sign-ups and new connections"/>
+        </StackPanel>
+    </Border>
+</UserControl>

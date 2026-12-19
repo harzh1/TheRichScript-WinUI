@@ -68,7 +68,7 @@ public sealed partial class SettingsPage
                 AddActions(card.Rows, ("Review", async () =>
                 {
                     if (await new ConnectForm(grant, request).ShowInPaneAsync())
-                        App.GetService<IDataCacheService>().Invalidate(DataCacheType.All);
+                        ShellPage.Current?.QueuePostingRefresh();
                 }), ("Reject", async () =>
                 {
                     if (await App.GetService<IDialogService>().ShowConfirmationAsync("Reject request?",
@@ -83,6 +83,8 @@ public sealed partial class SettingsPage
                 var last = grant.LastUsedAt is { } used ? $"Last used {used.LocalDateTime:g}" : "No recent use";
                 var card = new ConnectCard(grant.ClientName, $"{last} · Expires {grant.ExpiresAt.LocalDateTime:d}");
                 ConnectRows.Children.Add(card);
+                if (grant.Registered is bool registered)
+                    card.Rows.Children.Add(Label(registered ? "Registered by RichScript" : "Unverified app · Read only", true));
                 card.Rows.Children.Add(Label($"Connected {grant.ActivatedAt.LocalDateTime:g}"));
                 card.Rows.Children.Add(Label(string.Join(" · ", grant.Scopes.Select(s => data.Permissions.GetValueOrDefault(s, s)))));
                 if (grant.Policy is { } policy)

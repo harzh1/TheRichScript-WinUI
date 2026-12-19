@@ -4,7 +4,7 @@ namespace TheRichScript_WinUI.Models;
 
 internal sealed record ExpensePolicy(string AssetId, string Currency, string PerExpense, string Daily);
 internal sealed record AgentGrant(string Id, string ClientName, string[] Scopes, DateTimeOffset ActivatedAt,
-    DateTimeOffset ExpiresAt, ExpensePolicy? Policy, DateTimeOffset? LastUsedAt = null);
+    DateTimeOffset ExpiresAt, ExpensePolicy? Policy, DateTimeOffset? LastUsedAt = null, bool? Registered = null);
 internal sealed record AgentRequest(string Id, string Tool, string ConnectionId, JsonElement[] Preview,
     DateTimeOffset ExpiresAt, string Fingerprint);
 internal sealed record AgentName(string ClientName);

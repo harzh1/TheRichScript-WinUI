@@ -45,6 +45,32 @@
                 <BitmapIconSource ShowAsMonochrome="False"
                                   UriSource="ms-appx:///Assets/Square44x44Logo.scale-200.png" />
             </TitleBar.IconSource>
+            <TitleBar.Content>
+                <AutoSuggestBox x:Name="PageSearch" Visibility="Collapsed"
+                                HorizontalAlignment="Stretch" VerticalAlignment="Center" MaxWidth="440" MinWidth="0"
+                                PlaceholderText="Find a page" QueryIcon="Find" Margin="8,0"
+                                CornerRadius="{StaticResource WorkspaceActionRadius}" Padding="14,5,8,6"
+                                AutomationProperties.Name="Find a page" ToolTipService.ToolTip="Find a page (Ctrl+K)"
+                                KeyboardAcceleratorPlacementMode="Hidden"/>
+            </TitleBar.Content>
+            <TitleBar.RightHeader>
+                <StackPanel x:Name="AdminActions" Orientation="Horizontal" Spacing="4" Margin="0,0,8,0" Visibility="Collapsed">
+                    <Button x:Name="AdminLock" Style="{ThemeResource SubtleButtonStyle}" Click="LockAdmin" CornerRadius="{StaticResource WorkspaceActionRadius}"
+                            AutomationProperties.Name="Lock Admin Center" ToolTipService.ToolTip="Lock Admin Center">
+                        <StackPanel Orientation="Horizontal" Spacing="7">
+                            <FontIcon Glyph="&#xE72E;" FontSize="14"/>
+                            <TextBlock x:Name="LockLabel" Text="Lock"/>
+                        </StackPanel>
+                    </Button>
+                    <Button Style="{ThemeResource SubtleButtonStyle}" Click="SignOutAdmin" CornerRadius="{StaticResource WorkspaceActionRadius}"
+                            AutomationProperties.Name="Sign out" ToolTipService.ToolTip="Sign out">
+                        <StackPanel Orientation="Horizontal" Spacing="7">
+                            <FontIcon Glyph="&#xF3B1;" FontSize="14"/>
+                            <TextBlock x:Name="SignOutLabel" Text="Sign out"/>
+                        </StackPanel>
+                    </Button>
+                </StackPanel>
+            </TitleBar.RightHeader>
         </TitleBar>
 
         <StackPanel x:Name="Startup" Grid.Row="1" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="16">

@@ -130,7 +130,7 @@ public partial class App : Application
             var autoLoggedIn = await authService.AutoLoginAsync();
             if (autoLoggedIn)
             {
-                navService.NavigateRoot(typeof(Views.ShellPage));
+                navService.OpenWorkspace(authService);
             }
             else
             {

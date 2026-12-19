@@ -112,6 +112,7 @@ public class AuthService : IAuthService
                                         _settingsService.Settings.PreferredCurrency = CurrentUser.Currency;
                                         _settingsService.SaveSettings();
                                     }
+                                    else { Logout(); return false; }
                                     UserStateChanged?.Invoke(CurrentUser);
                                     return true;
                                 }
@@ -126,7 +127,7 @@ public class AuthService : IAuthService
                     catch
                     {
                         // Use cached profile if network request fails
-                        if (CurrentUser != null)
+                        if (CurrentUser?.Role == "USER")
                         {
                             UserStateChanged?.Invoke(CurrentUser);
                             return true;
@@ -387,6 +388,12 @@ public class AuthService : IAuthService
     {
         try
         {
+            // Admin credentials and bearer tokens are only retained in memory.
+            if (user?.Role == "ADMIN")
+            {
+                File.Delete(SessionFilePath);
+                return;
+            }
             var session = new AuthSession { Token = token, RefreshToken = refreshToken, User = user };
             var json = JsonSerializer.Serialize(session, new JsonSerializerOptions { WriteIndented = true });
             File.WriteAllText(SessionFilePath, json);

@@ -135,13 +135,14 @@
         <Setter Property="CornerRadius" Value="4" />
     </Style>
 
-    <!-- Compact Action Button Styles -->
+    <!-- Rounded workspace actions. Keep dense rows and form commands on their native styles. -->
+    <CornerRadius x:Key="WorkspaceActionRadius">18</CornerRadius>
     <Style x:Key="SmallHeaderAccentButtonStyle" TargetType="Button" BasedOn="{StaticResource AccentButtonStyle}">
         <Setter Property="Padding" Value="12,6" />
         <Setter Property="MinHeight" Value="32" />
         <Setter Property="FontSize" Value="12" />
         <Setter Property="FontWeight" Value="SemiBold" />
-        <Setter Property="CornerRadius" Value="6" />
+        <Setter Property="CornerRadius" Value="{StaticResource WorkspaceActionRadius}" />
     </Style>
 
     <Style x:Key="SmallHeaderButtonStyle" TargetType="Button">
@@ -149,14 +150,14 @@
         <Setter Property="MinHeight" Value="32" />
         <Setter Property="FontSize" Value="12" />
         <Setter Property="FontWeight" Value="SemiBold" />
-        <Setter Property="CornerRadius" Value="6" />
+        <Setter Property="CornerRadius" Value="{StaticResource WorkspaceActionRadius}" />
     </Style>
 
     <Style x:Key="SmallHeaderIconButton" TargetType="Button">
         <Setter Property="Padding" Value="6,4" />
         <Setter Property="MinHeight" Value="32" />
         <Setter Property="MinWidth" Value="32" />
-        <Setter Property="CornerRadius" Value="6" />
+        <Setter Property="CornerRadius" Value="{StaticResource WorkspaceActionRadius}" />
     </Style>
 
     <!-- ContentDialog Rounded Corners & Solid Opaque Background Styling -->

@@ -4,6 +4,8 @@ namespace TheRichScript_WinUI.Models;
 
 public class User
 {
+    public string Role { get; set; } = "USER";
+
     [JsonPropertyName("id")]
     public string Id { get; set; } = string.Empty;
 

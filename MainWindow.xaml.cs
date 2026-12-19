@@ -17,6 +17,7 @@ public sealed partial class MainWindow : Window
     public event Action? HamburgerToggleRequested;
 
     public Frame NavigationRootFrame => RootFrame;
+    internal AutoSuggestBox WorkspaceSearch => PageSearch;
 
     public MainWindow()
     {
@@ -37,8 +38,15 @@ public sealed partial class MainWindow : Window
         navService.Initialize(RootFrame, RootFrame);
         RootFrame.Navigated += (_, _) =>
         {
+            UpdateWorkspaceChrome();
             Starting.IsActive = false;
             Startup.Visibility = Visibility.Collapsed;
+        };
+        RootGrid.SizeChanged += (_, args) =>
+        {
+            UpdateSearchWidth(args.NewSize.Width);
+            var labels = args.NewSize.Width >= 690 ? Visibility.Visible : Visibility.Collapsed;
+            if (LockLabel.Visibility != labels) LockLabel.Visibility = SignOutLabel.Visibility = labels;
         };
         navService.CanGoBackChanged += UpdateBackButtonState;
         UpdateBackButtonState(navService.CanGoBack);
@@ -123,9 +131,36 @@ public sealed partial class MainWindow : Window
         }
     }
 
-    /// <summary>
-    /// Called by ShellPage to show/hide the hamburger button based on NavigationView display mode.
-    /// </summary>
+    private void UpdateSearchWidth(double width)
+    {
+        if (RootFrame.Content is not Views.ShellPage) return;
+        // Leave room for both caption button groups and a draggable area.
+        AppTitleBar.Subtitle = width < 820 ? string.Empty : "by Santara";
+        PageSearch.Width = width < 820 ? Math.Clamp(width - 460, 130, 200) : Math.Min(width - 620, 400);
+    }
+
+    internal void UpdateWorkspaceChrome()
+    {
+        var admin = RootFrame.Content as Views.AdminPage;
+        bool unlocked = admin?.IsUnlocked == true;
+        bool userWorkspace = RootFrame.Content is Views.ShellPage;
+        PageSearch.Visibility = userWorkspace ? Visibility.Visible : Visibility.Collapsed;
+        if (userWorkspace) UpdateSearchWidth(RootGrid.ActualWidth);
+        if (!userWorkspace)
+        {
+            PageSearch.IsSuggestionListOpen = false;
+            PageSearch.Text = string.Empty;
+            PageSearch.ItemsSource = null;
+        }
+        AppTitleBar.Subtitle = admin == null ? "by Santara" : "Admin Center";
+        AdminActions.Visibility = admin == null ? Visibility.Collapsed : Visibility.Visible;
+        AdminLock.Visibility = unlocked ? Visibility.Visible : Visibility.Collapsed;
+        SetHamburgerVisible(unlocked || userWorkspace);
+    }
+
+    private void LockAdmin(object sender, RoutedEventArgs e) => (RootFrame.Content as Views.AdminPage)?.Lock();
+    private void SignOutAdmin(object sender, RoutedEventArgs e) => (RootFrame.Content as Views.AdminPage)?.SignOut();
+
     public void SetHamburgerVisible(bool visible)
     {
         if (AppTitleBar != null)
