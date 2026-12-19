@@ -12,7 +12,7 @@
   <Identity
     Name="Santara.RichScript"
     Publisher="CN=CC8925F2-045E-4404-9CF6-AAC052FA4A5B"
-    Version="2.0.1.0" />
+    Version="2.5.0.0" />
 
   <mp:PhoneIdentity PhoneProductId="19c43614-0fef-4363-809f-3b438a1caa93" PhonePublisherId="00000000-0000-0000-0000-000000000000"/>
 
