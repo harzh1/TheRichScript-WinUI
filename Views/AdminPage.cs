@@ -136,19 +136,44 @@ public sealed partial class AdminPage : Page
         AdminNav.IsPaneVisible=false;
         (App.MainWindowInstance as MainWindow)?.UpdateWorkspaceChrome();
         AdminNav.SelectedItem=null;
-        Heading.Text="Unlock Admin Center";
-        panel.MaxWidth=400;
-        panel.HorizontalAlignment=HorizontalAlignment.Center;
+        Heading.Visibility=Visibility.Collapsed;
+        panel.MaxWidth=440;
+        panel.HorizontalAlignment=HorizontalAlignment.Stretch;
+        scroll.VerticalContentAlignment=VerticalAlignment.Center;
         scroll.ChangeView(null,0,null,true);
         search.Text="";
         offset=0;
-        status.Text="Confirm your identity to manage RichScript.";
+        status.Text="";
+        status.Visibility=Visibility.Collapsed;
         if(!IsLoaded || App.GetService<IAuthService>().CurrentUser?.Role!="ADMIN")return;
-        var password=new PasswordBox { Header="Admin password",MaxWidth=400, HorizontalAlignment=HorizontalAlignment.Stretch };
-        var code=new PasswordBox { Header="Authenticator code", MaxLength=6,MaxWidth=400 };
-        rows.Children.Add(password);
-        rows.Children.Add(code);
-        rows.Children.Add(ActionButton("Unlock Admin Center",()=>Run(async version=>{
+        var form=new StackPanel { Spacing=16 };
+        var surface=Card(form);
+        surface.Padding=new Thickness(24);
+        rows.Children.Add(surface);
+        form.Children.Add(new FontIcon { Glyph="\uE72E",FontSize=26,Margin=new Thickness(0,4,0,0),
+            Foreground=(Brush)Application.Current.Resources["AccentTextFillColorPrimaryBrush"] });
+        var intro=new StackPanel {Spacing=4};
+        intro.Children.Add(new TextBlock {Text="Unlock Admin Center",FontSize=22,TextAlignment=TextAlignment.Center,
+            FontWeight=Microsoft.UI.Text.FontWeights.SemiBold,TextWrapping=TextWrapping.Wrap});
+        var hint=Muted("Enter your password and a fresh code from your authenticator app.");
+        hint.TextAlignment=TextAlignment.Center;
+        intro.Children.Add(hint);
+        form.Children.Add(intro);
+        var password=new PasswordBox { Header="Admin password",MaxLength=128,PlaceholderText="Enter password" };
+        var code=new PasswordBox { Header="Authenticator code", MaxLength=6,PlaceholderText="6-digit code" };
+        form.Children.Add(password);
+        form.Children.Add(code);
+        void Unlock()
+        {
+            if(busy || session!=null)return;
+            if(password.Password.Length==0 || code.Password.Length!=6 || !code.Password.All(char.IsAsciiDigit))
+            {
+                hint.Text="Enter your password and a six-digit code.";
+                (password.Password.Length==0?password:code).Focus(FocusState.Keyboard);
+                return;
+            }
+            status.Visibility=Visibility.Visible;
+            Run(async version=>{
             var pending=Request("unlock",new {password=password.Password,code=code.Password});
             password.Password=code.Password="";
             var data=await pending;
@@ -157,6 +182,8 @@ public sealed partial class AdminPage : Page
             expiry.Start();
 
             panel.ClearValue(FrameworkElement.MaxWidthProperty);
+            scroll.VerticalContentAlignment=VerticalAlignment.Top;
+            Heading.Visibility=Visibility.Visible;
             panel.HorizontalAlignment=HorizontalAlignment.Stretch;
             Refresh.Visibility=Visibility.Visible;
             AdminNav.IsPaneVisible=true;
@@ -165,7 +192,16 @@ public sealed partial class AdminPage : Page
             offset=0;
             AdminNav.SelectedItem=AdminNav.MenuItems[0];
             await Render(version);
-        })));
+            });
+        }
+        var unlock=ActionButton("Unlock",Unlock);
+        unlock.Style=(Style)Application.Current.Resources["AccentButtonStyle"];
+        unlock.HorizontalAlignment=HorizontalAlignment.Stretch;
+        unlock.MinHeight=36;
+        form.Children.Add(unlock);
+        password.KeyDown+=(_,e)=>{if(e.Key==Windows.System.VirtualKey.Enter){e.Handled=true;code.Focus(FocusState.Keyboard);}};
+        code.KeyDown+=(_,e)=>{if(e.Key==Windows.System.VirtualKey.Enter){e.Handled=true;Unlock();}};
+        DispatcherQueue.TryEnqueue(()=>{if(password.IsLoaded)password.Focus(FocusState.Programmatic);});
     }
 
     private async void Run(Func<int,Task> work)
@@ -183,6 +219,7 @@ public sealed partial class AdminPage : Page
             if(code is System.Net.HttpStatusCode.Unauthorized or System.Net.HttpStatusCode.Forbidden)
             {
                 Lock();
+                status.Visibility=Visibility.Visible;
                 status.Text="Check your password and enter a fresh authenticator code.";
                 return;
             }
